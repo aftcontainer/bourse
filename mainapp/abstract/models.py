@@ -25,8 +25,6 @@ class AbstractModel(models.Model):
     nom_creat = models.CharField(max_length=100,null=True,blank=True)
     nom_modif = models.CharField(max_length=100,null=True,blank=True)
 
-
-
     objects = AbstractManager()
 
     class Meta:

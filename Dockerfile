@@ -25,6 +25,11 @@ RUN python3.11 -m venv /py && \
     adduser --disabled-password --no-create-home admin && \
     chmod -R +x /bourse/scripts
 
+RUN mkdir -p /vol/web/static && \
+    mkdir -p /vol/web/media && \
+    chown -R admin:admin /vol && \
+    chmod -R 755 /vol
+
 ENV PATH="/bourse/scripts:/py/bin:$PATH"
 
 USER admin

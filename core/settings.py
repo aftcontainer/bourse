@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-98v5c5_#l24xd4+hxr_qrs5)rq$retxk&(ipef7dk*lu)qo!21
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['192.168.1.209','localhost','127.0.0.1','192.168.1.178']
+ALLOWED_HOSTS = ['192.168.1.209','localhost','127.0.0.1','192.168.1.178','192.168.2.17']
 
 
 # Application definition
@@ -160,14 +160,22 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+# MEDIA_URL = '/media/'
+# MEDIA_ROOT = BASE_DIR / 'media'
+#
+# STATIC_URL = 'static/'
+#
+# STATICFILES_DIRS = [
+#     BASE_DIR / "static",
+# ]
 
 STATIC_URL = 'static/'
+STATIC_ROOT = '/vol/web/static'
 
-STATICFILES_DIRS = [
-    BASE_DIR / "static",
-]
+STATICFILES_DIRS = (BASE_DIR / 'static',)
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = '/vol/web/media'
 
 CELERY_BROKER_URL = "redis://redis:6379/0"
 CELERY_ACCEPT_CONTENT = ["json"]

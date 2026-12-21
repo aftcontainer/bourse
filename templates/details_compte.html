@@ -164,7 +164,7 @@
 
 .stat-value{
 
-    font-size:1.45rem;
+    font-size:1.30rem;
     font-weight:700;
 
 }
@@ -175,27 +175,27 @@
 
 {% block toolbar_actions %}
 
-<a href="{% url 'mainapp:liste_comptes' %}"
-   class="btn btn-light">
-
-    <i class="bi bi-arrow-left"></i>
-
-    Retour
-
+<a href="{% url 'mainapp:mouvements_compte' obj.public_id %}"
+    class="btn btn-light">
+    <i class="ki-duotone ki-arrow-up-down fs-3 me-1">
+        <span class="path1"></span>
+        <span class="path2"></span>
+    </i>
+    Mouvements
 </a>
 
 <a href="/portefeuilles/{{ obj.pk }}/certificat-pdf/"
    target="_blank"
    class="btn btn-light">
     <i class="bi bi-award"></i>
-    Certificat d'actions
+    Certificat
 </a>
 
 <a href="{% url 'mainapp:attestation_titre' obj.public_id %}"
    target="_blank"
    class="btn btn-light">
     <i class="bi bi-file-earmark-text"></i>
-    Attestation de titre
+    Attestation
 </a>
 
 <a href="{% url 'mainapp:historique_mouvements_pdf' obj.client.id obj.titre.id %}"
@@ -953,8 +953,8 @@
 
 
     <!-- ================= HISTORIQUE ================= -->
-
-    <div class="card card-section mt-8">
+    {% comment %}
+        <div class="card card-section mt-8">
 
         <div class="card-header border-0">
 
@@ -1037,7 +1037,8 @@
         </div>
 
     </div>
-        <!-- ================= ACTIONS ================= -->
+    {% endcomment %}
+    <!-- ================= ACTIONS ================= -->
 
     <div class="card card-section mt-8">
 
@@ -1045,7 +1046,7 @@
 
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
 
-                <a href="#"
+                <a href="{% url 'mainapp:liste_comptes' %}"
                    class="btn btn-light-primary">
 
                     <i class="bi bi-arrow-left me-2"></i>
@@ -1056,24 +1057,14 @@
 
                 {% comment %}
                     <div class="d-flex gap-3">
-
-                    <a href="#"
-                       class="btn btn-primary">
-
+                    <a href="#" class="btn btn-primary">
                         <i class="bi bi-pencil-square me-2"></i>
-
                         Modifier
-
                     </a>
 
-                    <button type="button"
-                            onclick="window.print();"
-                            class="btn btn-light">
-
+                    <button type="button" onclick="window.print();" class="btn btn-light">
                         <i class="bi bi-printer me-2"></i>
-
                         Imprimer
-
                     </button>
 
                 </div>

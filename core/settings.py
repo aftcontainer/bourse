@@ -25,10 +25,20 @@ SECRET_KEY = 'django-insecure-98v5c5_#l24xd4+hxr_qrs5)rq$retxk&(ipef7dk*lu)qo!21
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['192.168.1.209','localhost','127.0.0.1','192.168.1.178','192.168.2.17']
+ALLOWED_HOSTS = [
+    '192.168.1.209','localhost','127.0.0.1','192.168.1.178','192.168.2.17','192.168.1.80',
+    '192.168.2.17'
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:85",
+    "http://192.168.2.17",
+    "http://10.156.235.163:85"
+]
 
 
 # Application definition
+
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -169,7 +179,7 @@ USE_TZ = True
 #     BASE_DIR / "static",
 # ]
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = '/vol/web/static'
 
 STATICFILES_DIRS = (BASE_DIR / 'static',)

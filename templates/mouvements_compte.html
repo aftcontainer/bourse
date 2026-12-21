@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mouvement du compte {{compte.public_id}}{% endblock %}
+{% block titre_page %}Mouvement du compte de {{compte.client.nom_client}} {{compte.client.prenom_client}}{% endblock %}
+{% block breadcrumb_active %}Portefeuille {{compte.titre.libelle}}{% endblock %}
+
+{% block toolbar_actions %}{% endblock %}
+
+{% block extra_css %}
+<style>
+	.devise-card { border: 1px solid var(--bs-gray-200); border-radius: 1rem; }
+	.devise-search .form-control { padding-left: 2.75rem; }
+	.devise-search .search-icon {
+		position: absolute; left: .9rem; top: 50%; transform: translateY(-50%);
+		color: var(--bs-gray-500); pointer-events: none;
+	}
+	.symbole-pill {
+		display: inline-flex; align-items: center; justify-content: center;
+		min-width: 34px; height: 34px; padding: 0 .5rem;
+		border-radius: .65rem; background: var(--bs-light-primary);
+		color: var(--bs-primary); font-weight: 700;
+	}
+
+	/* Bouton "Imprimer la liste" : action secondaire, distincte de "Créer souscripteur" */
+	#btn_ouvrir_impression {
+		transition: background-color .15s ease, transform .1s ease;
+	}
+	#btn_ouvrir_impression:hover {
+		transform: translateY(-1px);
+	}
+	#btn_ouvrir_impression .spinner-border {
+		width: .9rem; height: .9rem; border-width: .15em;
+	}
+
+	/* Overlay de chargement du tableau des souscripteurs */
+	#kt_clients_table_overlay {
+		background: rgba(255, 255, 255, .75);
+		z-index: 5;
+		border-radius: .475rem;
+	}
+</style>
+{% endblock %}
+
+{% block content %}
+	<!--begin::Card-->
+		<div class="card">
+			<!--begin::Card header-->
+			<div class="card-header border-0 pt-6">
+				<!--begin::Card title-->
+				<div class="card-title">
+					<!--begin::Search-->
+					<div class="d-flex align-items-center position-relative my-1">
+						<i class="ki-duotone ki-magnifier fs-3 position-absolute ms-5">
+							<span class="path1"></span>
+							<span class="path2"></span>
+						</i>
+						<input type="text" id="client_search" data-kt-subscription-table-filter="search" class="form-control form-control-solid w-250px ps-12" placeholder="Recherche..." />
+					</div>
+					<!--end::Search-->
+				</div>
+				<!--begin::Card title-->
+				<!--begin::Card toolbar-->
+				<div class="card-toolbar d-flex align-items-center gap-2">
+					<button type="button"
+							id="btn_ouvrir_impression"
+							class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center"
+							data-bs-toggle="modal"
+							data-bs-target="#kt_modal_choix_titre">
+						<i class="ki-duotone ki-printer fs-3 me-1">
+							<span class="path1"></span>
+							<span class="path2"></span>
+						</i>
+						Imprimer la liste
+					</button>
+					<button type="button"
+							id="btn_exporter_clients"
+							class="btn btn-light-success btn-sm fw-bold d-flex align-items-center"
+							data-bs-toggle="modal"
+							data-bs-target="#kt_modal_export_titre">
+						<i class="ki-duotone ki-exit-down fs-3 me-1">
+							<span class="path1"></span>
+							<span class="path2"></span>
+						</i>
+						Imprimer la liste
+					</button>
+				</div>
+				<!--end::Card toolbar-->
+			</div>
+			<!--end::Card header-->
+			<!--begin::Card body-->
+			<div class="card-body pt-0">
+				<!--begin::Table wrapper (position-relative pour l'overlay)-->
+				<div class="position-relative">
+
+					<!--begin::Table loading overlay-->
+					<div id="kt_clients_table_overlay"
+					     class="position-absolute top-0 start-0 w-100 h-100 d-none flex-column align-items-center justify-content-center">
+						<div class="spinner-border text-primary" role="status" style="width: 2.5rem; height: 2.5rem;"></div>
+						<span class="text-muted fs-7 fw-semibold mt-3">Chargement des souscripteurs...</span>
+					</div>
+					<!--end::Table loading overlay-->
+
+					<!--begin::Table-->
+					<table class="table align-middle table-row-dashed fs-6 gy-2">
+						<thead>
+							<tr class="text-start text-muted fw-bold fs-7 text-uppercase gs-0">
+								<th class="min-w-125px">#</th>
+								<th class="min-w-125px">Type d'opération</th>
+								<th class="min-w-125px">Nombre de titre</th>
+								<th class="min-w-125px">Emetteur/Beneficiare/</th>
+								<th class="min-w-125px">Date</th>
+							</tr>
+						</thead>
+						<tbody class="text-gray-600 fw-semibold">
+                            {% for op in operations %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+                                    <td>{{ op.type_operation.libelle }}</td>
+                                    <td>{{ op.nb_titre }}</td>
+
+									<td>
+										{% if op.client == compte.client %}
+											{{ op.beneficiaire.nom_client }} {% if op.beneficiaire.prenom_client %}{{op.beneficiaire.prenom_client}}{% endif %}</td>
+										{% else %}
+											{{ op.client.nom_client }} {% if op.client.prenom_client %}{{op.client.prenom_client}}{% endif %}
+										{% endif %}
+									</td>
+									<td>
+										{% if op.date_ordre %}
+											{{op.date_ordre}}
+										{% else %}
+											-
+										{% endif %}
+									</td>
+
+                                </tr>
+                            {% endfor %}
+						</tbody>
+					</table>
+					<!--end::Table-->
+				</div>
+			</div>
+			<!--end::Card body-->
+		</div>
+	<!--end::Card-->
+	<!--end::Card-->
+
+	<!--begin::Modal - Choix du titre avant impression-->
+	<div class="modal fade" id="kt_modal_choix_titre" tabindex="-1" aria-hidden="true">
+		<div class="modal-dialog modal-dialog-centered">
+			<div class="modal-content rounded-3">
+				<div class="modal-header border-0 pb-0">
+					<h5 class="modal-title fw-bold">Imprimer la liste des actionnaires</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+				</div>
+				<div class="modal-body pt-2">
+					<p class="text-muted mb-4">
+						Sélectionnez la valeur (titre) pour laquelle générer la liste des actionnaires.
+					</p>
+					<label for="select_titre_impression" class="form-label fw-semibold">Titre</label>
+					<select id="select_titre_impression" class="form-select form-select-solid">
+						<option value="" disabled selected>Choisir un titre...</option>
+						{% for titre in titres %}
+						<option value="{{ titre.public_id }}">{{ titre.libelle }}</option>
+						{% endfor %}
+					</select>
+				</div>
+				<div class="modal-footer border-0 pt-0">
+					<button type="button" class="btn btn-light" data-bs-dismiss="modal">Annuler</button>
+					<button type="button" id="btn_confirmer_impression" class="btn btn-primary d-flex align-items-center" disabled>
+						<i class="ki-duotone ki-printer fs-4 me-1">
+							<span class="path1"></span>
+							<span class="path2"></span>
+						</i>
+						<span id="btn_confirmer_impression_label">Générer le PDF</span>
+						<span class="spinner-border ms-2 d-none" id="btn_confirmer_impression_spinner" role="status"></span>
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+	<!--end::Modal-->
+
+	<div class="modal fade" id="kt_modal_export_titre" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+       <div class="modal-content rounded-3">
+          <div class="modal-header border-0 pb-0">
+             <h5 class="modal-title fw-bold">Exporter la liste des actionnaires</h5>
+             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body pt-2">
+             <p class="text-muted mb-4">
+                Sélectionnez la valeur (titre) pour laquelle exporter la liste des actionnaires.
+             </p>
+             <label for="select_titre_export" class="form-label fw-semibold">Titre</label>
+             <select id="select_titre_export" class="form-select form-select-solid">
+                <option value="" disabled selected>Choisir un titre...</option>
+                {% for titre in titres %}
+                <option value="{% url 'mainapp:exporter_clients_titre' titre.public_id %}">{{ titre.libelle }}</option>
+                {% endfor %}
+             </select>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+             <button type="button" id="btn_confirmer_export"
+					class="btn btn-light-success btn-sm fw-bold d-flex align-items-center"
+					data-bs-toggle="modal"
+					data-bs-target="#kt_modal_export_titre">
+				<i class="ki-duotone ki-file-down fs-3 me-1">
+					<span class="path1"></span>
+					<span class="path2"></span>
+				</i>
+				Exporter la liste
+			</button>
+          </div>
+       </div>
+    </div>
+</div>
+
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'mainapp/plugins/global/plugins.bundle.js' %}"></script>
+		<script src="{% static 'mainapp/js/scripts.bundle.js"></script>
+		<!--end::Global Javascript Bundle-->
+		<!--begin::Vendors Javascript(used for this page only)-->
+		<script src="{% static 'mainapp/plugins/custom/datatables/datatables.bundle.js' %}"></script>
+		<!--end::Vendors Javascript-->
+		<script src="{% static 'mainapp/js/custom/apps/subscriptions/list/list.js' %}"></script>
+		<script src="{% static 'mainapp/js/widgets.bundle.js' %}"></script>
+		<script src="{% static 'mainapp/js/custom/widgets.js' %}"></script>
+		<script src="{% static 'mainapp/js/custom/utilities/modals/upgrade-plan.js' %}"></script>
+
+		<script src="{% static 'mainapp/plugins/notify-growl/js/rainbow.js' %}"></script>
+		<script src="{% static 'mainapp/plugins/notify-growl/js/sample.js' %}"></script>
+		<script src="{% static 'mainapp/plugins/notify-growl/js/jquery.growl.js' %}"></script>
+		<script src="{% static 'mainapp/plugins/notify-growl/js/notifIt.js' %}"></script>
+
+		<script>
+			document.addEventListener('DOMContentLoaded', function () {
+				const select = document.getElementById('select_titre_impression');
+				const btnConfirmer = document.getElementById('btn_confirmer_impression');
+				const btnLabel = document.getElementById('btn_confirmer_impression_label');
+				const btnSpinner = document.getElementById('btn_confirmer_impression_spinner');
+				const modalEl = document.getElementById('kt_modal_choix_titre');
+
+				// Le bouton "Générer le PDF" ne s'active qu'une fois un titre choisi
+				select.addEventListener('change', function () {
+					btnConfirmer.disabled = !select.value;
+				});
+
+				function forcerNettoyageModale() {
+					document.body.classList.remove('modal-open');
+					document.body.style.removeProperty('padding-right');
+					document.body.style.removeProperty('overflow');
+					document.querySelectorAll('.modal-backdrop').forEach(function (el) {
+						el.remove();
+					});
+				}
+
+				btnConfirmer.addEventListener('click', function () {
+					if (!select.value) return;
+
+					const url = "{% url 'mainapp:clients_pdf2' %}?public_id=" + encodeURIComponent(select.value);
+					const nouvelOnglet = window.open(url, '_blank');
+
+					if (!nouvelOnglet) {
+						alert("Le navigateur a bloqué l'ouverture du PDF. Autorisez les pop-ups pour ce site puis réessayez.");
+						return;
+					}
+
+					btnLabel.textContent = 'Génération...';
+					btnSpinner.classList.remove('d-none');
+
+					const instance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+					instance.hide();
+
+					setTimeout(forcerNettoyageModale, 400);
+				});
+
+				modalEl.addEventListener('hidden.bs.modal', function () {
+					select.selectedIndex = 0;
+					btnConfirmer.disabled = true;
+					btnLabel.textContent = 'Générer le PDF';
+					btnSpinner.classList.add('d-none');
+					forcerNettoyageModale();
+				});
+			});
+		</script>
+
+		<script>
+			document.addEventListener('DOMContentLoaded', function () {
+				const modalEl = document.getElementById('kt_modal_export_titre');
+				const select  = document.getElementById('select_titre_export');
+				const lien    = document.getElementById('btn_confirmer_export');
+
+				if (!modalEl || !select || !lien) {
+					console.error('Modal export : élément introuvable', { modalEl, select, lien });
+					return;
+				}
+
+				lien.addEventListener('click', function (e) {
+					e.preventDefault();
+					const url = select.value;
+					if (!url) return;
+
+					window.location.href = url;   // lance le téléchargement, la page reste en place
+					setTimeout(function () {
+						bootstrap.Modal.getInstance(modalEl)?.hide();
+					}, 500);
+				});
+
+				modalEl.addEventListener('hidden.bs.modal', function () {
+					select.selectedIndex = 0;
+				});
+			});
+		</script>
+{% endblock %}

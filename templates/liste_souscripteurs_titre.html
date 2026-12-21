@@ -69,20 +69,29 @@
 				<!--begin::Card title-->
 				<!--begin::Card toolbar-->
 				<div class="card-toolbar">
-					<a href="{% url 'mainapp:clients_pdf' %}?public_id={{ titre.public_id }}">
-						<button type="button"
-					        id="btn_ouvrir_impression"
-					        class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center">
+					<div class="d-flex flex-wrap gap-3">
+					   <a href="{% url 'mainapp:clients_pdf2' %}?public_id={{ titre.public_id }}"
+						  target="_blank"
+						  rel="noopener"
+						  id="btn_ouvrir_impression"
+						  class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center">
+						  <i class="ki-duotone ki-printer fs-3 me-1">
+							 <span class="path1"></span>
+							 <span class="path2"></span>
+						  </i>
+						  Imprimer la liste
+					   </a>
 
-						<i class="ki-duotone ki-printer fs-3 me-1">
-							<span class="path1"></span>
-							<span class="path2"></span>
-						</i>
-
-						Imprimer la liste
-					</button>
-					</a>
-
+					   <a href="{% url 'mainapp:exporter_clients_titre' titre.public_id %}"
+						  id="btn_exporter_liste"
+						  class="btn btn-light-success btn-sm fw-bold d-flex align-items-center">
+						  <i class="ki-duotone ki-file-down fs-3 me-1">
+							 <span class="path1"></span>
+							 <span class="path2"></span>
+						  </i>
+						  Exporter la liste
+					   </a>
+					</div>
 				</div>
 				<!--end::Card toolbar-->
 			</div>

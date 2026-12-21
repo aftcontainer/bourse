@@ -3,6 +3,7 @@
 
 {% block title %}Souscripteurs{% endblock %}
 {% block titre_page %}Souscripteurs{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:donnees' %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Données</a>{% endblock %}
 {% block breadcrumb_active %}Souscripteurs{% endblock %}
 
 {% block toolbar_actions %}
@@ -68,21 +69,42 @@
 				</div>
 				<!--begin::Card title-->
 				<!--begin::Card toolbar-->
-				<div class="card-toolbar">
+				<div class="card-toolbar d-flex align-items-center gap-2">
 
 					<button type="button"
-					        id="btn_ouvrir_impression"
-					        class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center"
-					        data-bs-toggle="modal"
-					        data-bs-target="#kt_modal_choix_titre">
-
+							id="btn_ouvrir_impression"
+							class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center"
+							data-bs-toggle="modal"
+							data-bs-target="#kt_modal_choix_titre">
 						<i class="ki-duotone ki-printer fs-3 me-1">
 							<span class="path1"></span>
 							<span class="path2"></span>
 						</i>
-
 						Imprimer la liste
 					</button>
+
+					<button type="button"
+							id="btn_exporter_clients"
+							class="btn btn-light-success btn-sm fw-bold d-flex align-items-center"
+							data-bs-toggle="modal"
+							data-bs-target="#kt_modal_export_titre">
+						<i class="ki-duotone ki-exit-down fs-3 me-1">
+							<span class="path1"></span>
+							<span class="path2"></span>
+						</i>
+						Imprimer la liste
+					</button>
+					{% comment %}
+						<button type="button"
+								id="btn_exporter"
+								class="btn btn-light-success btn-sm fw-bold d-flex align-items-center">
+							<i class="ki-duotone ki-exit-down fs-3 me-1">
+								<span class="path1"></span>
+								<span class="path2"></span>
+							</i>
+							Exporter
+						</button>
+					{% endcomment %}
 
 				</div>
 				<!--end::Card toolbar-->
@@ -110,6 +132,7 @@
 								<th class="min-w-125px">Nom complet</th>
 								<th class="min-w-125px">Etablissement</th>
 								<th class="min-w-125px">Ville</th>
+								<th class="min-w-125px">Date</th>
 								<th class="text-end min-w-70px">Actions</th>
 							</tr>
 						</thead>
@@ -161,6 +184,41 @@
 	</div>
 	<!--end::Modal-->
 
+	<div class="modal fade" id="kt_modal_export_titre" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+       <div class="modal-content rounded-3">
+          <div class="modal-header border-0 pb-0">
+             <h5 class="modal-title fw-bold">Exporter la liste des actionnaires</h5>
+             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
+          <div class="modal-body pt-2">
+             <p class="text-muted mb-4">
+                Sélectionnez la valeur (titre) pour laquelle exporter la liste des actionnaires.
+             </p>
+             <label for="select_titre_export" class="form-label fw-semibold">Titre</label>
+             <select id="select_titre_export" class="form-select form-select-solid">
+                <option value="" disabled selected>Choisir un titre...</option>
+                {% for titre in titres %}
+                <option value="{% url 'mainapp:exporter_clients_titre' titre.public_id %}">{{ titre.libelle }}</option>
+                {% endfor %}
+             </select>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+             <button type="button" id="btn_confirmer_export"
+					class="btn btn-light-success btn-sm fw-bold d-flex align-items-center"
+					data-bs-toggle="modal"
+					data-bs-target="#kt_modal_export_titre">
+				<i class="ki-duotone ki-file-down fs-3 me-1">
+					<span class="path1"></span>
+					<span class="path2"></span>
+				</i>
+				Exporter la liste
+			</button>
+          </div>
+       </div>
+    </div>
+</div>
+
 
 {% endblock %}
 
@@ -197,10 +255,6 @@
 					btnConfirmer.disabled = !select.value;
 				});
 
-				// Filet de sécurité : force la suppression du fond gris (backdrop)
-				// et des classes ajoutées par Bootstrap sur <body>, au cas où la
-				// fermeture normale de la modale échoue (ex: onglet PDF qui prend
-				// le focus, timer retardé par le navigateur, etc.)
 				function forcerNettoyageModale() {
 					document.body.classList.remove('modal-open');
 					document.body.style.removeProperty('padding-right');
@@ -213,7 +267,7 @@
 				btnConfirmer.addEventListener('click', function () {
 					if (!select.value) return;
 
-					const url = "{% url 'mainapp:clients_pdf' %}?public_id=" + encodeURIComponent(select.value);
+					const url = "{% url 'mainapp:clients_pdf2' %}?public_id=" + encodeURIComponent(select.value);
 					const nouvelOnglet = window.open(url, '_blank');
 
 					if (!nouvelOnglet) {
@@ -236,6 +290,34 @@
 					btnLabel.textContent = 'Générer le PDF';
 					btnSpinner.classList.add('d-none');
 					forcerNettoyageModale();
+				});
+			});
+		</script>
+
+		<script>
+			document.addEventListener('DOMContentLoaded', function () {
+				const modalEl = document.getElementById('kt_modal_export_titre');
+				const select  = document.getElementById('select_titre_export');
+				const lien    = document.getElementById('btn_confirmer_export');
+
+				if (!modalEl || !select || !lien) {
+					console.error('Modal export : élément introuvable', { modalEl, select, lien });
+					return;
+				}
+
+				lien.addEventListener('click', function (e) {
+					e.preventDefault();
+					const url = select.value;
+					if (!url) return;
+
+					window.location.href = url;   // lance le téléchargement, la page reste en place
+					setTimeout(function () {
+						bootstrap.Modal.getInstance(modalEl)?.hide();
+					}, 500);
+				});
+
+				modalEl.addEventListener('hidden.bs.modal', function () {
+					select.selectedIndex = 0;
 				});
 			});
 		</script>

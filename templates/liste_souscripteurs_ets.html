@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Souscripteurs de {{ets.libelle}}{% endblock %}
-{% block titre_page %}Souscripteurs de {{ets.libelle}}{% endblock %}
-{% block breadcrumb_active %}Souscripteurs de {{ets.libelle}}{% endblock %}
+{% block title %}Souscripteurs de {% if ets.sigle %}{{ets.sigle}}{% else %}{{ets.libelle}}{% endif %}{% endblock %}
+{% block titre_page %}Souscripteurs de {% if ets.sigle %}{{ets.sigle}}{% else %}{{ets.libelle}}{% endif %}{% endblock %}
+{% block breadcrumb_active %}Souscripteurs de {% if ets.sigle %}{{ets.sigle}}{% else %}{{ets.libelle}}{% endif %}{% endblock %}
 
 {% block toolbar_actions %}
 <a href="{% url 'mainapp:creer_souscripteur' %}" class="btn btn-sm fw-bold btn-primary d-flex align-items-center me-2">
@@ -69,21 +69,37 @@
 				<!--begin::Card title-->
 				<!--begin::Card toolbar-->
 				<div class="card-toolbar">
-					<a href="{% url 'mainapp:clients_pdf' %}?public_id={{ titre.public_id }}">
-						<button type="button"
-					        id="btn_ouvrir_impression"
-					        class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center">
+					{% comment %}<a href="{% url 'mainapp:clients_pdf' %}?public_id={{ titre.public_id }}">{% endcomment %}
+					<div class="d-flex flex-wrap gap-5">
+						{% for titre in titres %}
+							<div class="d-flex flex-column gap-2">
+								<a href="{% url 'mainapp:clients_titre_pdf' %}?banque_id={{ ets.public_id }}&titre_id={{ titre.public_id }}"
+								   target="_blank"
+								   rel="noopener"
+								   class="btn btn-light-success btn-sm fw-bold d-flex align-items-center">
+									<i class="ki-duotone ki-printer fs-3 me-1">
+										<span class="path1"></span>
+										<span class="path2"></span>
+									</i>
+									Imprimer la liste {{ titre.libelle }}
+								</a>
 
-						<i class="ki-duotone ki-printer fs-3 me-1">
-							<span class="path1"></span>
-							<span class="path2"></span>
-						</i>
-
-						Imprimer la liste
-					</button>
-					</a>
+								<a href="{% url 'mainapp:exporter_clients_titre_ets' titre.public_id ets.public_id %}"
+								   class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center">
+									<i class="ki-duotone ki-file-down fs-3 me-1">
+										<span class="path1"></span>
+										<span class="path2"></span>
+									</i>
+									Exporter la liste {{ titre.libelle }}
+								</a>
+							</div>
+						{% empty %}
+							<span class="text-muted fs-7">Aucun titre disponible</span>
+						{% endfor %}
+					</div>
 
 				</div>
+
 				<!--end::Card toolbar-->
 			</div>
 			<!--end::Card header-->

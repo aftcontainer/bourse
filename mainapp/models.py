@@ -443,7 +443,7 @@ class Portefeuille(AbstractModel):
     old_id = models.IntegerField(null=True, blank=True)
 
     def index(self):
-        return IndexTitre.objects.filter(client=self.client,etablissement=self.etablissement,titre=self.titre)
+        return IndexTitre.objects.filter(client=self.client,titre=self.titre)
 
     def __str__(self):
         return self.titre.libelle

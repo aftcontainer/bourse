@@ -1,3 +1,5 @@
+import os
+
 import oracledb
 
 from mainapp.models import Client, CategorieClient, Qualite, Pays, Devise, Etablissement, TypeTitre, Titre, \
@@ -6,25 +8,44 @@ from mainapp.models import Client, CategorieClient, Qualite, Pays, Devise, Etabl
 connection1 = oracledb.connect(
     user="BOURUSER",
     password="Afri2012",
-    host="192.168.1.104",
+    host="10.10.17.41",
     port=1521,
     service_name="BOURSE"
 )
 
+#export ORA_PASSWORD='...'
+#python manage.py migrer_donnees --liste
+#python manage.py migrer_donnees                       # tout, dans l'ordre
+#python manage.py migrer_donnees --etapes clients portefeuilles   # une partie seulement
+
+_connection = None
+
+def get_connection():
+    global _connection
+    if _connection is None:
+        _connection = oracledb.connect(
+            user=os.environ.get("ORA_USER", "BOURUSER"),
+            password=os.environ["ORA_PASSWORD"],
+            host=os.environ.get("ORA_HOST", "10.10.17.41"),
+            port=int(os.environ.get("ORA_PORT", 1521)),
+                service_name=os.environ.get("ORA_SERVICE", "BOURSE"),
+        )
+    return _connection
+
 ############ Migration de la table DEVISE #####################
 
 def recharger_devises():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM DEVISE")
     Devise.objects.all().delete()
 
     for row in cursor1:
-        Devise.objects.create(old_id=row[0], libelle=row[1], code_devise=row[3])
+        Devise.objects.create(old_id=row[0], libelle=row[1], code_devise=row[2])
 
 ############ Migration de la table ETABLISSEMENT #####################
 
 def recharger_etablissements():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM ORGANISME")
     Etablissement.objects.all().delete()
 
@@ -50,7 +71,7 @@ def recharger_etablissements():
 ############ Migration de la table QUALITE #####################
 
 def recharger_qualites():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM QUALITE")
     Qualite.objects.all().delete()
 
@@ -60,7 +81,7 @@ def recharger_qualites():
 ############ Migration de la table CATEGORIE_CLIENT #####################
 
 def recharger_cat_clients():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM CATEGORIE")
     CategorieClient.objects.all().delete()
 
@@ -73,7 +94,7 @@ def recharger_cat_clients():
 ############ Migration de la table TYPE_OPERATION #####################
 
 def charger_types_operations():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM OPE")
     TypeOperation.objects.all().delete()
 
@@ -88,7 +109,7 @@ def charger_types_operations():
 ############ Migration de la table CATEGORIE_ACTION #####################
 
 def charger_cat_actions():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM CATEGORIEACTION")
     CategorieAction.objects.all().delete()
 
@@ -98,12 +119,12 @@ def charger_cat_actions():
 ############ Migration de la table TYPE_ACTION #####################
 
 def charger_type_actions():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM TYPETITRE")
     TypeTitre.objects.all().delete()
 
     for row in cursor1:
-        CategorieAction.objects.create(
+        TypeTitre.objects.create(
             old_id=row[0],libelle=row[1],nom_creat=row[2],date_creat=row[3],
             nom_modif=row[4],date_modif=row[5]
         )
@@ -111,7 +132,7 @@ def charger_type_actions():
 ############ Migration de la table TITRE #####################
 
 def charger_titres():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM TITRES")
     Titre.objects.all().delete()
 
@@ -143,7 +164,7 @@ def charger_titres():
 ############ Migration de la table CLIENT #####################
 
 def charger_clients():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM REFCLIENT")
     Client.objects.all().delete()
     i=0
@@ -159,12 +180,13 @@ def charger_clients():
         try:
             if row[21]:
                 qualite = Qualite.objects.get(old_id=row[21])
-        except Qualite.DoesNotExist:
+        except Qualite.DoesNotExis+-t:
             print("Echec de recupération du la qualité")
             continue
 
         try:
-            cat_client = CategorieClient.objects.get(old_id=row[1])
+            if CategorieClient.objects.filter(old_id=row[1]).count() < 2:
+                cat_client = CategorieClient.objects.get(old_id=row[1])
         except CategorieClient.DoesNotExist:
             print("Echec de recupération du la catégorie")
             continue
@@ -188,7 +210,7 @@ def charger_clients():
 ############ Migration de la table PORTEFEUILLE #####################
 
 def charger_comptes():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM CPTTITRE")
 
     Portefeuille.objects.all().delete()
@@ -232,13 +254,16 @@ def charger_comptes():
 
 ########### Fin migration de la table IndexTitre #####################
 def charger_index():
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM INDEXTITRE")
     IndexTitre.objects.all().delete()
 
     for row in cursor1:
         try:
-            etablissement = Etablissement.objects.get(old_id=row[0])
+            old_id = row[0]
+            if old_id == 80000:
+                old_id = 40001
+            etablissement = Etablissement.objects.get(old_id=old_id)
         except Etablissement.DoesNotExist:
             print(f"⚠️ Etablissement introuvable pour old_id='{row[0]}' (etablissement old_id={row[0]})")
             continue
@@ -268,7 +293,7 @@ def charger_index():
 def recharger_operations1():
     from django.db import IntegrityError, transaction
 
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM HISTO_ORDRES")
     Operation.objects.all().delete()
 
@@ -436,7 +461,7 @@ from datetime import date
 def recharger_operations():
     from django.db import IntegrityError, transaction
 
-    cursor1 = connection1.cursor()
+    cursor1 = get_connection().cursor()
     cursor1.execute("SELECT * FROM HISTO_ORDRES")
 
     Operation.objects.all().delete()

@@ -27,6 +27,7 @@ from django.views.decorators.http import require_POST
 from mainapp.forms import SignInForm, DeviseForm, QualiteForm, CategorieClientForm, TypeOperationForm, TypeTitreForm, \
     TitreForm, EtablissementForm, UserForm, ClientForm, RoleForm, VenteEtTransfertForm, PortefeuilleForm, \
     CustomPasswordChangeForm
+from .exports import exp_clients_titre, exp_clients_etablissements
 from .models import Devise, Qualite, CategorieClient, TypeOperation, TypeTitre, Titre, Etablissement, Client, User, \
     Portefeuille, Role, JournalAudit, UserRole, Operation, IndexTitre
 
@@ -35,8 +36,10 @@ from django.shortcuts import render, redirect, reverse, get_object_or_404
 from django.contrib import messages
 
 from .services import GestionIndexTitre, nombre_en_lettres, formater_nombre, construire_pdf_registre_central, \
-    generer_historique_mouvements_pdf, generer_certificat_actions_pdf, build_contexts_from_operation, generate_avis_pdf
-from .utils import is_ajax, get_error_message_from_form, save_with_audit, derniere_annee_op
+    generer_historique_mouvements_pdf, generer_certificat_actions_pdf, build_contexts_from_operation, generate_avis_pdf, \
+    generer_pdf_actionnaires
+from .utils import is_ajax, get_error_message_from_form, save_with_audit, derniere_annee_op, logo_en_base64, \
+    slugify_filename
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -71,6 +74,8 @@ from weasyprint import HTML
 # )
 
 LOGO_PATH = os.path.join(settings.BASE_DIR, "static", "mainapp/logos", "logo_AFG_Bank.png")
+
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 def se_connecter(request):
     form = SignInForm()
@@ -107,7 +112,7 @@ def home(request):
 
     nb_titres = Titre.objects.all().count()
     nb_operations = Operation.objects.all().count()
-    nb_clients = Client.objects.all().count()
+    nb_clients = Client.objects.filter(portefeuille__nb_titre__gt=0).distinct().count()
     operations = Operation.objects.order_by("-id")[:5]
     nb_etablissements = Etablissement.objects.all().count()
     dernier_an_op = derniere_annee_op()
@@ -528,19 +533,22 @@ def clients_data(request):
 
     search = request.GET.get("search[value]", "")
 
-    qs = Client.objects.select_related(
-        "category_client",
-        "banque",
-    ).order_by("-created")
+    qs = (
+        Client.objects
+        .filter(portefeuille__nb_titre__gt=0)
+        .select_related("category_client", "banque")
+        .distinct()
+        .order_by("-created")
+    )
 
     # Recherche DataTables
-    if search:
+    for mot in search.split():
         qs = qs.filter(
-            Q(category_client__libelle__icontains=search) |
-            Q(nom_client__icontains=search) |
-            Q(prenom_client__icontains=search) |
-            Q(ville__icontains=search) |
-            Q(banque__libelle__icontains=search)
+            Q(category_client__libelle__icontains=mot) |
+            Q(nom_client__icontains=mot) |
+            Q(prenom_client__icontains=mot) |
+            Q(ville__icontains=mot) |
+            Q(banque__libelle__icontains=mot)
         )
 
     records_filtered = qs.count()
@@ -618,7 +626,8 @@ def clients_data(request):
 @login_required(login_url="/connexion")
 def liste_clients_ets(request,public_id):
     ets = get_object_or_404(Etablissement,public_id=public_id)
-    return render(request,"liste_souscripteurs_ets.html",{'ets': ets})
+    titres = Titre.objects.all()
+    return render(request,"liste_souscripteurs_ets.html",{'ets': ets,'titres': titres})
 
 @login_required(login_url="/connexion")
 def clients_ets_data(request):
@@ -645,13 +654,21 @@ def clients_ets_data(request):
     ).order_by('client__nom_client', 'client__prenom_client')
 
     # Recherche DataTables
-    if search:
+    # if search:
+    #     qs = qs.filter(
+    #         Q(client__category_client__libelle__icontains=search) |
+    #         Q(client__nom_client__icontains=search) |
+    #         Q(client__prenom_client__icontains=search) |
+    #         Q(client__ville__icontains=search) |
+    #         Q(client__banque__libelle__icontains=search)
+    #     )
+    for mot in search.split():
         qs = qs.filter(
-            Q(client__category_client__libelle__icontains=search) |
-            Q(client__nom_client__icontains=search) |
-            Q(client__prenom_client__icontains=search) |
-            Q(client__ville__icontains=search) |
-            Q(client__banque__libelle__icontains=search)
+            Q(client__category_client__libelle__icontains=mot) |
+            Q(client__nom_client__icontains=mot) |
+            Q(client__prenom_client__icontains=mot) |
+            Q(client__ville__icontains=mot) |
+            Q(client__banque__libelle__icontains=mot)
         )
 
     records_filtered = qs.count()
@@ -732,13 +749,13 @@ def clients_titre_data(request):
     ).order_by('client__nom_client', 'client__prenom_client')
 
     # Recherche DataTables
-    if search:
+    for mot in search.split():
         qs = qs.filter(
-            Q(client__category_client__libelle__icontains=search) |
-            Q(client__nom_client__icontains=search) |
-            Q(client__prenom_client__icontains=search) |
-            Q(client__ville__icontains=search) |
-            Q(client__banque__libelle__icontains=search)
+            Q(client__category_client__libelle__icontains=mot) |
+            Q(client__nom_client__icontains=mot) |
+            Q(client__prenom_client__icontains=mot) |
+            Q(client__ville__icontains=mot) |
+            Q(client__banque__libelle__icontains=mot)
         )
 
     records_filtered = qs.count()
@@ -848,13 +865,14 @@ def comptes_data(request):
     ).order_by("-created")
 
     # Recherche DataTables
-    if search:
+    for mot in search.split():
         qs = qs.filter(
-            Q(client__nom_client__contains=search) |
-            Q(client__prenom_client__icontains=search) |
-            Q(titre__type_titre__libelle__icontains=search) |
-            Q(etablissement__libelle__contains=search) |
-            Q(created__icontains=search)
+            Q(client__nom_client__contains=mot) |
+            Q(client__prenom_client__icontains=mot) |
+            Q(titre__type_titre__libelle__icontains=mot) |
+            Q(etablissement__libelle__contains=mot) |
+            Q(titre__libelle__contains=mot) |
+            Q(created__icontains=mot)
         )
 
     records_filtered = qs.count()
@@ -904,6 +922,7 @@ def comptes_data(request):
             type_titre,
             etablissement,
             compte.nb_titre,
+            compte.titre.libelle,
             date_creation,
             f"""
                 <a href="donnees/compte/{compte.public_id}"
@@ -1351,15 +1370,15 @@ def operations_data(request):
 
 
     # Recherche DataTables
-    if search:
+    for mot in search.split():
         qs = qs.filter(
-            Q(client__nom_client__icontains=search) |
-            Q(client__prenom_client__icontains=search) |
-            Q(beneficiaire__nom_client__icontains=search) |
-            Q(beneficiaire__prenom_client__icontains=search) |
-            Q(etablissement__libelle__icontains=search) |
-            Q(etablissement__libelle__icontains=search) |
-            Q(type_operation__libelle__icontains=search)
+            Q(client__nom_client__icontains=mot) |
+            Q(client__prenom_client__icontains=mot) |
+            Q(beneficiaire__nom_client__icontains=mot) |
+            Q(beneficiaire__prenom_client__icontains=mot) |
+            Q(etablissement__libelle__icontains=mot) |
+            Q(etablissement__libelle__icontains=mot) |
+            Q(type_operation__libelle__icontains=mot)
         )
 
 
@@ -1804,26 +1823,28 @@ def details_operation(request,public_id):
 #@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def imprimer_attestation_titre(request, public_id):
-    from urllib.parse import quote
+    compte = get_object_or_404(Portefeuille, public_id=public_id)
+    client = compte.client
 
-    compte = get_object_or_404(
-        Portefeuille,
-        public_id=public_id
-    )
+    if not client.indentifiant:
+        identifiant = Client.objects.aggregate(max_id=Max("indentifiant"))["max_id"] + 1
+        client.indentifiant = identifiant
+        client.save()
 
-    donnees_actions = compte.client.donnees_actions()
-
-    total_actions = donnees_actions.get(
-        "tot_actions"
-    ) or 0
+    donnees_actions = client.donnees_actions()
+    total_actions = donnees_actions.get("tot_actions") or 0
 
     context = {
-        "client": compte.client,
+        "client": client,
         "date": date.today().strftime("%d/%m/%Y"),
         "total_actions": total_actions,
         "total_actions_lettres": nombre_en_lettres(total_actions),
-        "logo_url": request.build_absolute_uri("/static/mainapp/logos/logo_AFG_Bank.png"),
+        "logo_url": logo_en_base64(),
+        "num_client": str(client.indentifiant).zfill(8)
     }
+
+    # Remplacez par le chemin réel de votre template
+    return render(request, "attestation_titre.html", context)
 
     html_string = render_to_string("attestation_titre.html",context)
 
@@ -1969,7 +1990,7 @@ def avis_transaction(request,public_id):
     return response
 
 @login_required(login_url="/connexion")
-def liste_actionnaires_pdf(request):
+def liste_actionnaires_pdf2(request):
     public_id = request.GET.get('public_id')
     titre = Titre.objects.get(public_id=public_id)
     nom_titre = titre.libelle
@@ -2083,6 +2104,144 @@ def liste_actionnaires_pdf(request):
 
     response = HttpResponse(pdf_bytes, content_type="application/pdf")
     response["Content-Disposition"] = 'inline; filename="liste_actionnaires.pdf"'
+    return response
+
+def clients_titre_pdf(request):
+    titre_id = request.GET.get('titre_id')
+    ets_id = request.GET.get('banque_id')
+
+    titre = Titre.objects.get(public_id=titre_id)
+    ets = Etablissement.objects.get(public_id=ets_id)
+
+
+    portefeuilles = (
+        Portefeuille.objects
+        .filter(titre=titre,etablissement=ets, nb_titre__gt=0)
+        .values("client__nom_client", "client__prenom_client",
+                "client__qualite__libelle", "nb_titre")
+        .order_by("client__nom_client")
+    )
+
+    pdf = generer_pdf_actionnaires(titre, ets, portefeuilles)
+
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = 'inline; filename="liste_actionnaires.pdf"'
+    return response
+
+@login_required(login_url="/connexion")
+def liste_actionnaires_pdf(request,public_id):
+    etablissement = Etablissement.objects.get(public_id=public_id)
+    #nom_titre = titre.libelle
+
+    portefeuilles = (
+        Portefeuille.objects
+        .filter(etablissement=etablissement, nb_titre__gt=0)
+        .values(
+            "client__nom_client",
+            "client__prenom_client",
+            f"client__qualite__libelle",
+            "nb_titre",
+        )
+        .order_by("client__nom_client")
+        .iterator(chunk_size=2000)
+    )
+
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        topMargin=2.6 * cm,  # laisse la place au logo dessiné sur le canevas
+        bottomMargin=1.5 * cm,
+        leftMargin=1.5 * cm,
+        rightMargin=1.5 * cm,
+    )
+    styles = getSampleStyleSheet()
+    story = []
+
+    title_style = ParagraphStyle(
+        "TitreDoc", parent=styles["Title"], fontSize=15, alignment=TA_CENTER, leading=18,
+    )
+    label_style = ParagraphStyle(
+        "Label", parent=styles["Normal"], fontSize=10, alignment=TA_CENTER,
+    )
+
+    def dessiner_logo(canvas_obj, doc_obj):
+        if os.path.exists(LOGO_PATH):
+            logo_w, logo_h = 2.8 * cm, 1.7 * cm
+            x = doc_obj.pagesize[0] - doc_obj.rightMargin - logo_w
+            y = doc_obj.pagesize[1] - 2.2 * cm
+            canvas_obj.drawImage(
+                LOGO_PATH, x, y, width=logo_w, height=logo_h,
+                preserveAspectRatio=True, mask="auto",
+            )
+
+    def dessiner_pied_page(canvas_obj, doc_obj):
+        canvas_obj.saveState()
+        canvas_obj.setFont("Helvetica", 8)
+        page_num = canvas_obj.getPageNumber()
+        texte = f"Page {page_num}"
+        canvas_obj.drawCentredString(
+            doc_obj.pagesize[0] / 2, 1 * cm, texte
+        )
+        canvas_obj.restoreState()
+
+    def dessiner_page_complete(canvas_obj, doc_obj):
+        dessiner_logo(canvas_obj, doc_obj)
+        dessiner_pied_page(canvas_obj, doc_obj)
+
+    story.append(Paragraph("LISTE DES ACTIONNAIRES", title_style))
+    story.append(Spacer(1, 0.4 * cm))
+
+    date_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+    story.append(Paragraph(f"EN DATE DU :&nbsp;&nbsp;&nbsp;{date_str}", label_style))
+    story.append(Spacer(1, 0.2 * cm))
+    story.append(Paragraph(f"VALEUR :&nbsp;&nbsp;<b> - </b>", label_style))
+    story.append(Spacer(1, 0.5 * cm))
+
+    entetes = ["Ordre", "Qualité", "Noms ou Raison sociale", "Prénoms", "Nb Actions"]
+    table_data = [entetes]
+
+    total_actions = 0
+    for i, p in enumerate(portefeuilles, start=1):
+        nb = p["nb_titre"] or 0
+        total_actions += nb
+        table_data.append([
+            str(i),
+            p[f"client__qualite__libelle"] or "",
+            p["client__nom_client"] or "",
+            p["client__prenom_client"] or "",
+            formater_nombre(nb),
+        ])
+
+    table_data.append(["", "", "", "TOTAL :", formater_nombre(total_actions)])
+
+    col_widths = [1.5 * cm, 2.8 * cm, 6.5 * cm, 5 * cm, 2.7 * cm]
+    table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f2f2f2")),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+        ("ALIGN", (0, 0), (0, -1), "CENTER"),
+        ("ALIGN", (4, 0), (4, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(table)
+
+    doc.title = f"Liste des actionnaires de {etablissement.libelle}"
+    doc.author = "AFG Bank"
+    doc.subject = "Liste des actionnaires de {etablissement.libelle}"
+
+    #doc.build(story, onFirstPage=dessiner_logo, onLaterPages=dessiner_logo)
+    doc.build(story, onFirstPage=dessiner_page_complete, onLaterPages=dessiner_page_complete)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    response = HttpResponse(pdf_bytes, content_type="application/pdf")
+    response["Content-Disposition"] = 'inline; filename=f"liste_actionnaires_{etablissement.libelle}.pdf"'
     return response
 
 @login_required(login_url="/connexion")
@@ -2255,6 +2414,36 @@ def changer_mot_de_passe(request):
         'password_form': CustomPasswordChangeForm(user=user),
     }
     return render(request, 'profil.html', context)
+
+def exporter_clients_titre(request,public_id):
+    titre = get_object_or_404(Titre, public_id=public_id)
+
+    contenu = exp_clients_titre(public_id)
+
+    filename = f"actionnaires_{slugify_filename(titre.libelle)}.xlsx"
+    response = HttpResponse(contenu, content_type=XLSX_MIME)
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+def exporter_clients_titre_ets(request,titre_id,ets_id):
+    titre = get_object_or_404(Titre, public_id=titre_id)
+    ets = get_object_or_404(Etablissement, public_id=ets_id)
+
+    contenu = exp_clients_etablissements(titre_id,ets_id)
+
+    filename = f"actionnaires_{slugify_filename(titre.libelle)}_de_{slugify_filename(ets.libelle)}.xlsx"
+    response = HttpResponse(contenu, content_type=XLSX_MIME)
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+def mouvements_compte(request,public_id):
+    compte = Portefeuille.objects.get(public_id=public_id)
+    operations = Operation.objects.filter(
+        Q(beneficiaire=compte.client) | Q(client=compte.client),
+        titre=compte.titre
+    ).distinct().order_by('-date_ordre')
+    return render(request,"mouvements_compte.html",{"compte": compte,"operations": operations})
+
 
 
 

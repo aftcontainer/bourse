@@ -194,25 +194,34 @@
     Retour
 
 </a>
-
-<a href="{% url 'mainapp:liste_clients_titre' obj.public_id %}"
-   class="btn btn-light-primary">
-
-    <i class="bi bi-people"></i>
-
-    Liste des souscripteurs
-
+{% comment %}
+<button type="button" class="btn btn-light-primary"
+        data-bs-toggle="modal"
+        data-bs-target="#afg_modal_sortie"
+        data-titre="souscripteurs"
+        data-url-print="{% url 'mainapp:liste_clients_titre' obj.public_id %}"
+        data-url-export="{% url 'mainapp:exporter_clients_titre' obj.public_id %}">
+        <i class="bi bi-people me-2"></i>
+        Souscripteurs000
+</button>
+{% endcomment %}
+<a href="{% url 'mainapp:liste_clients_titre' obj.public_id %}">
+    <button type="button" class="btn btn-light-primary">
+        <i class="bi bi-people me-2"></i>
+        Souscripteurs
+    </button>
 </a>
 
-<a href="{% url 'mainapp:registre_central_pdf' obj.public_id %}"
-   class="btn btn-light-success"
-   target="_blank">
 
-    <i class="bi bi-printer"></i>
-
-    Imprimer le registre central
-
-</a>
+<button type="button" class="btn btn-light-success"
+        data-bs-toggle="modal"
+        data-bs-target="#afg_modal_sortie"
+        data-titre="Registre central"
+        data-url-print="{% url 'mainapp:registre_central_pdf' obj.public_id %}"
+        data-url-export="#">{% comment %}{% url 'mainapp:registre_central_excel' obj.public_id %}{% endcomment %}
+        <i class="bi bi-printer me-2"></i>
+        Registre central
+</button>
 
 <a href="{% url 'mainapp:editer_titre' obj.public_id %}"
    class="btn btn-primary">
@@ -984,15 +993,25 @@
 
                     </a>
 
-                    <a href="{% url 'mainapp:registre_central_pdf' obj.public_id %}"
-                       class="btn btn-light-success"
-                       target="_blank">
+                    <button type="button" class="btn btn-light-primary"
+                            data-bs-toggle="modal"
+                            data-bs-target="#afg_modal_sortie"
+                            data-titre="souscripteurs"
+                            data-url-print="{% url 'mainapp:liste_clients_titre' obj.public_id %}"
+                            data-url-export="{% url 'mainapp:exporter_clients_titre' obj.public_id %}">
+                            <i class="bi bi-printer me-2"></i>
+                            Souscripteurs
+                    </button>
 
-                        <i class="bi bi-printer me-2"></i>
-
-                        Imprimer le registre central
-
-                    </a>
+                    <button type="button" class="btn btn-light-success"
+                            data-bs-toggle="modal"
+                            data-bs-target="#afg_modal_sortie"
+                            data-titre="Registre central"
+                            data-url-print="{% url 'mainapp:registre_central_pdf' obj.public_id %}"
+                            data-url-export="#">
+                            <i class="bi bi-printer me-2"></i>
+                            Registre central
+                    </button>
 
                     <a href="{% url 'mainapp:editer_titre' obj.public_id %}"
                        class="btn btn-primary">
@@ -1012,6 +1031,31 @@
 
     </div>
 
+</div>
+
+<div class="modal fade" id="afg_modal_sortie" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0">
+            <div class="modal-header afg-card-head border-0 py-6 px-8">
+                <div>
+                    <h2 class="modal-title text-white fw-bold fs-2 mb-1" id="sortie_titre"></h2>
+                    <span class="afg-sub fs-7">Imprimer ou exporter</span>
+                </div>
+                <button type="button" class="btn btn-icon btn-sm btn-active-color-danger ms-2" data-bs-dismiss="modal" aria-label="Fermer">
+                    <i class="ki-duotone ki-cross fs-1 text-danger"><span class="path1"></span><span class="path2"></span></i>
+                </button>
+            </div>
+
+            <div class="modal-body p-8 d-flex gap-4">
+                <a id="sortie_print" href="#" class="btn btn-light-primary flex-fill py-6">
+                    <i class="bi bi-printer fs-2 me-2"></i>Imprimer
+                </a>
+                <a id="sortie_export" href="#" class="btn btn-light-success flex-fill py-6">
+                    <i class="bi bi-file-earmark-excel fs-2 me-2"></i>Exporter
+                </a>
+            </div>
+        </div>
+    </div>
 </div>
 
 {% endblock %}
@@ -1047,5 +1091,50 @@
     });
 
 </script>
+
+    <script>
+        const modalEl = document.getElementById('afg_modal_sortie');
+
+        modalEl.addEventListener('show.bs.modal', function (e) {
+            const btn = e.relatedTarget;
+            if (!btn) return;
+
+            const urlPrint = btn.dataset.urlPrint || '#';
+            const urlExport = btn.dataset.urlExport || '#';
+            const lienPrint = document.getElementById('sortie_print');
+            const lienExport = document.getElementById('sortie_export');
+
+            document.getElementById('sortie_titre').textContent = btn.dataset.titre || '';
+            lienPrint.href = urlPrint;
+            lienExport.href = urlExport;
+            lienPrint.classList.toggle('disabled', urlPrint === '#');
+            lienExport.classList.toggle('disabled', urlExport === '#');
+        });
+
+        // Fermeture douce après l'export, une fois le modal totalement affiché
+        document.getElementById('sortie_export').addEventListener('click', function () {
+            setTimeout(function () {
+                const m = bootstrap.Modal.getInstance(modalEl);
+                if (m) m.hide();
+            }, 500);
+        });
+
+        // Filet de sécurité : nettoie toujours l'état à la fermeture
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+        });
+
+        window.addEventListener('pageshow', function (e) {
+            if (!e.persisted) return;
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+            document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+        });
+    </script>
 
 {% endblock %}

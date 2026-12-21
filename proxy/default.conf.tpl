@@ -2,11 +2,11 @@ server {
     listen ${LISTEN_PORT};
 
     location /static {
-        alias /vol/static/static;
+        alias /vol/static/static/;
     }
 
     location /media {
-        alias /vol/static/media;
+        alias /vol/static/media/;
     }
 
     location / {

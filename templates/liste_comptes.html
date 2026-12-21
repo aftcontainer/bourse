@@ -3,6 +3,7 @@
 
 {% block title %}Comptes d'actionnaires{% endblock %}
 {% block titre_page %}Comptes d'actionnaires{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:donnees' %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Données</a>{% endblock %}
 {% block breadcrumb_active %}Comptes d'actionnaires{% endblock %}
 
 {% block toolbar_actions %}{% endblock %}
@@ -66,6 +67,7 @@
 							<th class="min-w-125px">Type titre</th>
 							<th class="min-w-125px">Etablissement</th>
 							<th class="min-w-125px">Nombre d'actions</th>
+							<th class="min-w-125px">Titre</th>
 							<th class="min-w-125px">Date de création</th>
 							<th class="text-end min-w-70px">Actions</th>
 						</tr>

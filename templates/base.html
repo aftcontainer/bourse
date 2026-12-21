@@ -1840,7 +1840,7 @@
 										<ul class="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">
 											<!--begin::Item-->
 											<li class="breadcrumb-item text-muted">
-												<a href="{% url 'mainapp:home' %}" class="text-muted text-hover-primary">Home</a>
+												{% block menu %}<a href="{% url 'mainapp:home' %}" style="color: #056EE9 !important; text-decoration: none" class="text-muted text-hover-primary">Home</a>{% endblock %}
 											</li>
 											<!--end::Item-->
 											<!--begin::Item-->

@@ -1,3 +1,7 @@
+import base64
+import re
+
+from django.contrib.staticfiles import finders
 from django.utils import timezone
 from django.db.models import Max
 
@@ -102,3 +106,19 @@ def generer_numero_certificat():
 def generer_numero_ordre():
     numero = SequenceOrdre.prochain_numero()
     return f"{numero:06d}"
+
+def logo_en_base64():
+    chemin = "mainapp/logos/logo_AFG_Bank.png"
+    fichier = finders.find(chemin)
+    if not fichier:
+        raise FileNotFoundError(f"Logo introuvable : {chemin}")
+
+    with open(fichier, "rb") as f:
+        contenu = base64.b64encode(f.read()).decode("ascii")
+    return f"data:image/png;base64,{contenu}"
+
+def slugify_filename(value):
+    """Nettoie une chaîne pour qu'elle soit utilisable comme nom de fichier."""
+    value = str(value).strip()
+    value = re.sub(r'[\\/*?:"<>|]', '_', value)
+    return value

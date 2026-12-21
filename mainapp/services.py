@@ -1,5 +1,6 @@
 import os
 from io import BytesIO
+from django.utils import timezone
 from django.db import transaction
 from django.db.models import Count, Sum, Q
 from reportlab.lib.enums import TA_CENTER,TA_RIGHT
@@ -25,6 +26,7 @@ from django.conf import settings
 from mainapp.utils import generer_numero_certificat
 
 LOGO_PATH = os.path.join(settings.BASE_DIR, "static", "mainapp/logos", "logo_AFG_Bank.png")
+LOGO_PATH_SEEG = os.path.join(settings.BASE_DIR, "static", "mainapp/logos", "logo_SEEG.png")
 
 from reportlab.lib.units import cm
 
@@ -277,17 +279,20 @@ def formater_pourcentage(p):
 def construire_pdf_registre_central(public_id, buffer=None, logo_path=LOGO_PATH):
     titre = Titre.objects.get(public_id=public_id)
     nom_titre = titre.libelle
+    if titre.old_id == 1:
+        logo_path = LOGO_PATH_SEEG
+    elif titre.old_id == 2:
+        logo_path = LOGO_PATH
 
-    # Regroupement des portefeuilles par établissement pour ce titre
     lignes = (
         Portefeuille.objects
-        .filter(titre=titre)
-        .values(f"etablissement__libelle")
+        .filter(titre=titre, nb_titre__gt=0)
+        .values("client__banque__libelle")
         .annotate(
             nb_actionnaires=Count("client", distinct=True),
             nombre_titres=Sum("nb_titre"),
         )
-        .order_by(f"etablissement__libelle")
+        .order_by("client__banque__libelle")
     )
 
     total_titres = sum(l["nombre_titres"] or 0 for l in lignes)
@@ -345,7 +350,7 @@ def construire_pdf_registre_central(public_id, buffer=None, logo_path=LOGO_PATH)
         nb_titres_etab = ligne["nombre_titres"] or 0
         pourcentage = (nb_titres_etab / total_titres * 100) if total_titres else 0
         table_data.append([
-            ligne[f"etablissement__libelle"],
+            ligne[f"client__banque__libelle"],
             str(ligne["nb_actionnaires"]),
             formater_nombre(nb_titres_etab),
             formater_pourcentage(pourcentage),
@@ -367,7 +372,7 @@ def construire_pdf_registre_central(public_id, buffer=None, logo_path=LOGO_PATH)
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
     story.append(table)
-
+    doc.title = "Registre central"
     doc.build(story)
     if buffer is None:
         output.seek(0)
@@ -611,6 +616,12 @@ def generer_historique_mouvements_pdf(client, titre):
     story.append(Spacer(1, 4))
 
     if os.path.exists(LOGO_PATH):
+        # img_droite = LOGO_PATH
+        # img_gauche = LOGO_PATH
+        # if titre.old_id == 1:
+        #     img_droite = LOGO_PATH_SEEG
+        # elif titre.old_id == 2:
+        #     img_droite = LOGO_PATH
         logo_gauche = Image(LOGO_PATH, width=28 * mm, height=14 * mm)
         logo_droite = Image(LOGO_PATH, width=28 * mm, height=14 * mm)
     else:
@@ -667,7 +678,7 @@ def generer_historique_mouvements_pdf(client, titre):
             debit,
             apres,
         ])
-    data.append(["", "TOTAL :", "", formater_nombre(total_credit), formater_nombre(total_debit), ""])
+    data.append(["", "TOTAL :", "", formater_nombre(total_credit) , formater_nombre(total_debit), ""])
 
     col_widths = [22 * mm, 55 * mm, 28 * mm, 20 * mm, 20 * mm, 28 * mm]
     mouvements_table = Table(data, colWidths=col_widths, repeatRows=1)
@@ -1226,3 +1237,95 @@ def build_contexts_from_operation(operation):
     }
 
     return vendeur_ctx, acheteur_ctx
+
+def creer_document(buffer, titre, sujet):
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4,
+        topMargin=2.6 * cm, bottomMargin=1.5 * cm,
+        leftMargin=1.5 * cm, rightMargin=1.5 * cm,
+    )
+    doc.title = titre
+    doc.subject = sujet
+    doc.author = "AFG Bank"
+    return doc
+
+
+def get_styles():
+    base = getSampleStyleSheet()
+    return {
+        "titre": ParagraphStyle("TitreDoc", parent=base["Title"],
+                                fontSize=15, alignment=TA_CENTER, leading=18),
+        "label": ParagraphStyle("Label", parent=base["Normal"],
+                                fontSize=10, alignment=TA_CENTER),
+    }
+
+
+def dessiner_page(canvas_obj, doc_obj):
+    """Logo + numéro de page, réutilisable pour tous les PDF."""
+    if os.path.exists(LOGO_PATH):
+        w, h = 2.8 * cm, 1.7 * cm
+        x = doc_obj.pagesize[0] - doc_obj.rightMargin - w
+        y = doc_obj.pagesize[1] - 2.2 * cm
+        canvas_obj.drawImage(LOGO_PATH, x, y, width=w, height=h,
+                             preserveAspectRatio=True, mask="auto")
+
+    canvas_obj.saveState()
+    canvas_obj.setFont("Helvetica", 8)
+    canvas_obj.drawCentredString(doc_obj.pagesize[0] / 2, 1 * cm,
+                                 f"Page {canvas_obj.getPageNumber()}")
+    canvas_obj.restoreState()
+
+
+def generer_pdf_actionnaires(titre,banque, portefeuilles):
+    buffer = BytesIO()
+    doc = creer_document(
+        buffer,
+        titre=f"Liste des actionnaires de {titre.libelle}",
+        sujet=f"Liste des actionnaires de {titre.libelle}",
+    )
+    styles = get_styles()
+
+    story = [
+        Paragraph(f"LISTE DES ACTIONNAIRES  {titre.libelle} - {banque.sigle or banque.libelle}", styles["titre"]),
+        Spacer(1, 0.4 * cm),
+        Paragraph(
+            f"EN DATE DU :&nbsp;&nbsp;&nbsp;"
+            f"{timezone.localtime().strftime('%d/%m/%Y %H:%M:%S')}",
+            styles["label"],
+        ),
+        Spacer(1, 0.2 * cm),
+        Paragraph(f"VALEUR :&nbsp;&nbsp;<b>{titre.libelle.upper()}</b>", styles["label"]),
+        Spacer(1, 0.5 * cm),
+    ]
+
+    data = [["Ordre", "Qualité", "Noms ou Raison sociale", "Prénoms", "Nb Actions"]]
+    total = 0
+    for i, p in enumerate(portefeuilles.iterator(chunk_size=2000), start=1):
+        nb = p["nb_titre"]
+        total += nb
+        data.append([
+            str(i),
+            p["client__qualite__libelle"] or "",
+            p["client__nom_client"] or "",
+            p["client__prenom_client"] or "",
+            formater_nombre(nb),
+        ])
+    data.append(["", "", "", "TOTAL :", formater_nombre(total)])
+
+    table = Table(data, colWidths=[1.5*cm, 2.8*cm, 6.5*cm, 5*cm, 2.7*cm], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f2f2f2")),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+        ("ALIGN", (0, 0), (0, -1), "CENTER"),
+        ("ALIGN", (4, 0), (4, -1), "RIGHT"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(table)
+
+    doc.build(story, onFirstPage=dessiner_page, onLaterPages=dessiner_page)
+    return buffer.getvalue()

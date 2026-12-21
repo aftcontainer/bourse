@@ -72,7 +72,9 @@ urlpatterns = [
     path("operations/data",views.operations_data,name="operations_data"),
     path("clients/data",views.clients_data,name="clients_data"),
     path("comptes/data",views.comptes_data,name="comptes_data"),
-    path("clients/pdf",views.liste_actionnaires_pdf,name="clients_pdf"),
+    path("clients/pdf/<uuid:public_id>",views.liste_actionnaires_pdf,name="clients_pdf"),
+    path("clients/pdf",views.liste_actionnaires_pdf2,name="clients_pdf2"),
+    path("clients/titre/pdf",views.clients_titre_pdf,name="clients_titre_pdf"),
     path("impressions/registre-central/<uuid:public_id>",views.registre_central_pdf,name="registre_central_pdf"),
     path("clients/<int:client_id>/titres/<int:titre_id>/historique-pdf/",views.historique_mouvements_pdf,name="historique_mouvements_pdf"),
     path("portefeuilles/<int:portefeuille_id>/certificat-pdf/",views.certificat_actions_pdf,name="certificat_actions_pdf"),
@@ -86,5 +88,8 @@ urlpatterns = [
     path('operations/<uuid:public_id>/valider/', views.valider_operation, name='valider_operation'),
     path('profil/', views.profil, name='profil'),
     path('profil/changer-mot-de-passe/', views.changer_mot_de_passe, name='changer_mot_de_passe'),
+    path('donnees/export/clients/titre/<uuid:public_id>', views.exporter_clients_titre, name='exporter_clients_titre'),
+    path('donnees/export/clients/titre/<uuid:titre_id>/banque/<uuid:ets_id>', views.exporter_clients_titre_ets, name='exporter_clients_titre_ets'),
+    path('donnees/compte/<uuid:public_id>/mouvements', views.mouvements_compte, name='mouvements_compte'),
 
 ]

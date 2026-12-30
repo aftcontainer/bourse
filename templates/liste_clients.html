@@ -70,8 +70,8 @@
 				<!--begin::Card title-->
 				<!--begin::Card toolbar-->
 				<div class="card-toolbar d-flex align-items-center gap-2">
-
-					<button type="button"
+					{% if perms.mainapp.exp_souscripteurs%}
+						<button type="button"
 							id="btn_ouvrir_impression"
 							class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center"
 							data-bs-toggle="modal"
@@ -82,8 +82,10 @@
 						</i>
 						Imprimer la liste
 					</button>
+					{% endif %}
 
-					<button type="button"
+					{% if perms.mainapp.exp_souscripteurs%}
+						<button type="button"
 							id="btn_exporter_clients"
 							class="btn btn-light-success btn-sm fw-bold d-flex align-items-center"
 							data-bs-toggle="modal"
@@ -94,6 +96,7 @@
 						</i>
 						Imprimer la liste
 					</button>
+					{% endif %}
 					{% comment %}
 						<button type="button"
 								id="btn_exporter"

@@ -3,7 +3,8 @@
 
 {% block title %}Souscripteurs de {{titre.libelle}}{% endblock %}
 {% block titre_page %}Souscripteurs de {{titre.libelle}}{% endblock %}
-{% block breadcrumb_active %}Souscripteurs de {{titre.libelle}}{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:details_titre' titre.public_id %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Titre {{titre.libelle}}</a>{% endblock %}
+{% block breadcrumb_active %}Souscripteurs{% endblock %}
 
 {% block toolbar_actions %}
 <a href="{% url 'mainapp:creer_souscripteur' %}" class="btn btn-sm fw-bold btn-primary d-flex align-items-center me-2">
@@ -70,7 +71,8 @@
 				<!--begin::Card toolbar-->
 				<div class="card-toolbar">
 					<div class="d-flex flex-wrap gap-3">
-					   <a href="{% url 'mainapp:clients_pdf2' %}?public_id={{ titre.public_id }}"
+						{% if perms.mainapp.imp_souscripteurs %}
+							<a href="{% url 'mainapp:clients_pdf2' %}?public_id={{ titre.public_id }}"
 						  target="_blank"
 						  rel="noopener"
 						  id="btn_ouvrir_impression"
@@ -81,16 +83,18 @@
 						  </i>
 						  Imprimer la liste
 					   </a>
-
-					   <a href="{% url 'mainapp:exporter_clients_titre' titre.public_id %}"
-						  id="btn_exporter_liste"
-						  class="btn btn-light-success btn-sm fw-bold d-flex align-items-center">
-						  <i class="ki-duotone ki-file-down fs-3 me-1">
-							 <span class="path1"></span>
-							 <span class="path2"></span>
-						  </i>
-						  Exporter la liste
-					   </a>
+						{% endif %}
+						{% if perms.mainapp.exp_souscripteurs %}
+							<a href="{% url 'mainapp:exporter_clients_titre' titre.public_id %}"
+								id="btn_exporter_liste"
+								class="btn btn-light-success btn-sm fw-bold d-flex align-items-center">
+								<i class="ki-duotone ki-file-down fs-3 me-1">
+									<span class="path1"></span>
+									<span class="path2"></span>
+								</i>
+								Exporter la liste
+							</a>
+						{% endif %}
 					</div>
 				</div>
 				<!--end::Card toolbar-->

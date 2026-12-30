@@ -3,6 +3,7 @@
 
 {% block title %}Détails établissement {% if obj.sigle %} {{ obj.sigle }} {% else %} {{ obj.libelle }}{% endif %}{% endblock %}
 {% block titre_page %}Détails établissement {% if obj.sigle %} {{ obj.sigle }} {% else %} {{ obj.libelle }}{% endif %}{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:liste_ets' %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Etablissements</a>{% endblock %}
 {% block breadcrumb_active %}Détails établissement {% if obj.sigle %} {{ obj.sigle }} {% else %} {{ obj.libelle }}{% endif %}{% endblock %}
 
 {% block extra_css %}
@@ -201,20 +202,20 @@
 
 </a>
 
-<a href="{% url 'mainapp:liste_clients_ets' obj.public_id %}">
-        <i class="bi bi-people me-2"></i>
-        Souscripteurs
-</a>
+{% if perms.mainapp.view_client %}
+    <a href="{% url 'mainapp:liste_clients_ets' obj.public_id %}">
+            <i class="bi bi-people me-2"></i>
+            Souscripteurs
+    </a>
+{% endif %}
 
 
-
-<a href="{% url 'mainapp:editer_ets' obj.public_id %}" class="btn btn-primary">
-
-    <i class="bi bi-pencil"></i>
-
-    Modifier
-
-</a>
+{% if perms.mainapp.change_client %}
+    <a href="{% url 'mainapp:editer_ets' obj.public_id %}" class="btn btn-primary">
+        <i class="bi bi-pencil"></i>
+        Modifier
+    </a>
+{% endif %}
 
 {% endblock %}
 

@@ -3,7 +3,8 @@
 
 {% block title %}Modifier établissement{% endblock %}
 {% block titre_page %}Modifier établissement{% endblock %}
-{% block breadcrumb_active %}Modifier établissement{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:details_ets' obj.public_id %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Etablissement {{obj.sigle}}</a>{% endblock %}
+{% block breadcrumb_active %}Editer{% endblock %}
 
 
 {% block extra_css %}

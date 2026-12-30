@@ -2,9 +2,12 @@ import base64
 import re
 
 from django.contrib.staticfiles import finders
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Max
+from django.utils.dateparse import parse_date
 
+from mainapp.documents.pdf_mouvements import FILTRES
 from mainapp.models import IndexTitre, Portefeuille, Operation, SequenceCertificat, SequenceOrdre
 
 from django.db import transaction
@@ -31,10 +34,6 @@ def save_with_audit(form, user):
     return obj
 
 def repartir_plages(vendeur, acheteur, titre, nb_titres):
-    """
-    Déplace nb_titres du vendeur vers l'acheteur.
-    Les titres sont pris dans les plages les plus anciennes.
-    """
 
     with transaction.atomic():
 
@@ -59,7 +58,6 @@ def repartir_plages(vendeur, acheteur, titre, nb_titres):
 
             taille = plage.fin - plage.debut + 1
 
-            # La plage entière est transférée
             if taille <= restant:
 
                 IndexTitre.objects.create(
@@ -72,7 +70,6 @@ def repartir_plages(vendeur, acheteur, titre, nb_titres):
 
                 plage.delete()
 
-            # Une partie seulement est transférée
             else:
 
                 nouveau_debut = plage.fin - restant + 1
@@ -118,7 +115,28 @@ def logo_en_base64():
     return f"data:image/png;base64,{contenu}"
 
 def slugify_filename(value):
-    """Nettoie une chaîne pour qu'elle soit utilisable comme nom de fichier."""
     value = str(value).strip()
     value = re.sub(r'[\\/*?:"<>|]', '_', value)
     return value
+
+def lire_criteres(request):
+    try:
+        debut = parse_date(request.GET.get("date_debut", ""))
+        fin = parse_date(request.GET.get("date_fin", ""))
+    except ValueError:
+        debut = fin = None
+    if not debut or not fin or debut > fin:
+        raise ValueError("Veuillez choisir une période valide.")
+
+    filtre = request.GET.get("filtre")
+    choix = request.GET.get("choix", "")
+    if filtre not in FILTRES or not choix.isdecimal():
+        raise ValueError("Veuillez choisir une banque ou un titre.")
+    modele, champ, intitule = FILTRES[filtre]
+    objet = get_object_or_404(modele, pk=choix)
+
+    operations = Operation.objects.filter(
+        date_ordre__range=(debut, fin),
+        **{champ: objet},
+    ).order_by("date_ordre", "pk")
+    return operations, debut, fin, f"{intitule} :  {objet}"

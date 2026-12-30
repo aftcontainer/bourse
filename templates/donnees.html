@@ -87,60 +87,65 @@
 <div class="row g-6 g-xl-9 justify-content-center">
 
 	<!--begin::Établissement-->
-	<div class="col-md-6 col-xl-4">
-		<div class="card card-flush h-100 donnees-card" style="--accent: #001051;">
-			<div class="card-body d-flex flex-column text-center p-8 p-lg-9">
-				<span class="symbol symbol-70px mx-auto mb-5">
-					<span class="symbol-label bg-light-success">
-						<i class="ki-duotone ki-briefcase fs-2x text-success">
+	{% if perms.mainapp.view_etablissement %}
+		<div class="col-md-6 col-xl-4">
+			<div class="card card-flush h-100 donnees-card" style="--accent: #001051;">
+				<div class="card-body d-flex flex-column text-center p-8 p-lg-9">
+					<span class="symbol symbol-70px mx-auto mb-5">
+						<span class="symbol-label bg-light-success">
+							<i class="ki-duotone ki-briefcase fs-2x text-success">
+								<span class="path1"></span>
+								<span class="path2"></span>
+							</i>
+						</span>
+					</span>
+					<h3 class="fs-4 fw-bold text-gray-900 mb-2">Établissements</h3>
+					<p class="fs-7 text-muted flex-grow-1 mb-6">Créer et gérer les établissements financiers et leurs informations.</p>
+					<a href="{% url 'mainapp:liste_ets' %}" class="btn btn-sm btn-light-primary fw-semibold w-100">
+						Ouvrir
+						<i class="fs-5 ms-1">
 							<span class="path1"></span>
 							<span class="path2"></span>
 						</i>
-					</span>
-				</span>
-				<h3 class="fs-4 fw-bold text-gray-900 mb-2">Établissements</h3>
-				<p class="fs-7 text-muted flex-grow-1 mb-6">Créer et gérer les établissements financiers et leurs informations.</p>
-				<a href="{% url 'mainapp:liste_ets' %}" class="btn btn-sm btn-light-primary fw-semibold w-100">
-					Ouvrir
-					<i class="fs-5 ms-1">
-						<span class="path1"></span>
-						<span class="path2"></span>
-					</i>
-				</a>
+					</a>
+				</div>
 			</div>
 		</div>
-	</div>
+	{% endif %}
 	<!--end::Établissement-->
 
 	<!--begin::Souscripteur-->
-	<div class="col-md-6 col-xl-4">
-		<div class="card card-flush h-100 donnees-card" style="--accent: #001051;">
-			<div class="card-body d-flex flex-column text-center p-8 p-lg-9">
-				<span class="symbol symbol-70px mx-auto mb-5">
-					<span class="symbol-label bg-light-success">
-						<i class="ki-duotone ki-element-11 fs-2x text-success">
+	{% if perms.mainapp.view_client %}
+		<div class="col-md-6 col-xl-4">
+			<div class="card card-flush h-100 donnees-card" style="--accent: #001051;">
+				<div class="card-body d-flex flex-column text-center p-8 p-lg-9">
+					<span class="symbol symbol-70px mx-auto mb-5">
+						<span class="symbol-label bg-light-success">
+							<i class="ki-duotone ki-element-11 fs-2x text-success">
+								<span class="path1"></span>
+								<span class="path2"></span>
+								<span class="path3"></span>
+								<span class="path4"></span>
+							</i>
+						</span>
+					</span>
+					<h3 class="fs-4 fw-bold text-gray-900 mb-2">Souscripteurs</h3>
+					<p class="fs-7 text-muted flex-grow-1 mb-6">Enregistrer et suivre les souscripteurs et leurs portefeuilles.</p>
+					<a href="{% url 'mainapp:liste_clients' %}" class="btn btn-sm btn-light-primary fw-semibold w-100">
+						Ouvrir
+						<i class="fs-5 ms-1">
 							<span class="path1"></span>
 							<span class="path2"></span>
-							<span class="path3"></span>
-							<span class="path4"></span>
 						</i>
-					</span>
-				</span>
-				<h3 class="fs-4 fw-bold text-gray-900 mb-2">Souscripteurs</h3>
-				<p class="fs-7 text-muted flex-grow-1 mb-6">Enregistrer et suivre les souscripteurs et leurs portefeuilles.</p>
-				<a href="{% url 'mainapp:liste_clients' %}" class="btn btn-sm btn-light-primary fw-semibold w-100">
-					Ouvrir
-					<i class="fs-5 ms-1">
-						<span class="path1"></span>
-						<span class="path2"></span>
-					</i>
-				</a>
+					</a>
+				</div>
 			</div>
 		</div>
-	</div>
+	{% endif %}
 	<!--end::Souscripteur-->
 
 	<!--begin::Ordre de bourse-->
+	{% if perms.mainapp.view_operation %}
 	<div class="col-md-6 col-xl-4">
 		<div class="card card-flush h-100 donnees-card" style="--accent: #001051;">
 			<div class="card-body d-flex flex-column text-center p-8 p-lg-9">
@@ -166,9 +171,11 @@
 			</div>
 		</div>
 	</div>
+	{% endif %}
 	<!--end::Ordre de bourse-->
 
 	<!--begin::Titre-->
+	{% if perms.mainapp.view_titre %}
 	<div class="col-md-6 col-xl-4">
 		<div class="card card-flush h-100 donnees-card" style="--accent: #E20000;">
 			<div class="card-body d-flex flex-column text-center p-8 p-lg-9">
@@ -183,7 +190,7 @@
 				<h3 class="fs-4 fw-bold text-gray-900 mb-2">Titres</h3>
 				<p class="fs-7 text-muted flex-grow-1 mb-6">Gérer les titres et leurs caractéristiques.</p>
 				<a href="{% url 'mainapp:liste_titres' %}" class="btn btn-sm btn-light-primary fw-semibold w-100">
-					Configurer
+					Ouvrir
 					<i class="fs-5 ms-1">
 						<span class="path1"></span><span class="path2"></span>
 					</i>
@@ -191,6 +198,7 @@
 			</div>
 		</div>
 	</div>
+	{% endif %}
 	<!--end::Titre-->
 
 	<!--begin::Nantissement-->
@@ -238,7 +246,7 @@
 				<h3 class="fs-4 fw-bold text-gray-900 mb-2">Comptes d'actionnaires</h3>
 				<p class="fs-7 text-muted flex-grow-1 mb-6">Générer automatiquement les comptes pour l'ensemble des actionnaires.</p>
 				<a href="{% url 'mainapp:liste_comptes' %}" class="btn btn-sm btn-light-primary fw-semibold w-100">
-					Générer
+					Ouvrir
 					<i class="fs-5 ms-1">
 						<span class="path1"></span>
 						<span class="path2"></span>

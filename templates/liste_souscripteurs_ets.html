@@ -3,15 +3,20 @@
 
 {% block title %}Souscripteurs de {% if ets.sigle %}{{ets.sigle}}{% else %}{{ets.libelle}}{% endif %}{% endblock %}
 {% block titre_page %}Souscripteurs de {% if ets.sigle %}{{ets.sigle}}{% else %}{{ets.libelle}}{% endif %}{% endblock %}
-{% block breadcrumb_active %}Souscripteurs de {% if ets.sigle %}{{ets.sigle}}{% else %}{{ets.libelle}}{% endif %}{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:details_ets' ets.public_id %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">
+	Etablissement {% if ets.sigle %}{{ets.sigle}}{% else %}{{ets.libelle}}{% endif %}
+</a>{% endblock %}
+{% block breadcrumb_active %}Souscripteurs{% endblock %}
 
 {% block toolbar_actions %}
-<a href="{% url 'mainapp:creer_souscripteur' %}" class="btn btn-sm fw-bold btn-primary d-flex align-items-center me-2">
-	<svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="me-1" xmlns="http://www.w3.org/2000/svg">
-		<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-	</svg>
-	Créer souscripteur
-</a>
+	{% if perms.mainapp.add_client %}
+		<a href="{% url 'mainapp:creer_souscripteur' %}" class="btn btn-sm fw-bold btn-primary d-flex align-items-center me-2">
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="me-1" xmlns="http://www.w3.org/2000/svg">
+				<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+			</svg>
+			Créer souscripteur
+		</a>
+	{% endif %}
 {% endblock %}
 
 {% block extra_css %}
@@ -73,25 +78,28 @@
 					<div class="d-flex flex-wrap gap-5">
 						{% for titre in titres %}
 							<div class="d-flex flex-column gap-2">
-								<a href="{% url 'mainapp:clients_titre_pdf' %}?banque_id={{ ets.public_id }}&titre_id={{ titre.public_id }}"
-								   target="_blank"
-								   rel="noopener"
-								   class="btn btn-light-success btn-sm fw-bold d-flex align-items-center">
-									<i class="ki-duotone ki-printer fs-3 me-1">
-										<span class="path1"></span>
-										<span class="path2"></span>
-									</i>
-									Imprimer la liste {{ titre.libelle }}
-								</a>
-
-								<a href="{% url 'mainapp:exporter_clients_titre_ets' titre.public_id ets.public_id %}"
-								   class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center">
-									<i class="ki-duotone ki-file-down fs-3 me-1">
-										<span class="path1"></span>
-										<span class="path2"></span>
-									</i>
-									Exporter la liste {{ titre.libelle }}
-								</a>
+								{% if perms.mainapp.imp_souscripteurs %}
+									<a href="{% url 'mainapp:clients_titre_pdf' %}?banque_id={{ ets.public_id }}&titre_id={{ titre.public_id }}"
+									   target="_blank"
+									   rel="noopener"
+									   class="btn btn-light-success btn-sm fw-bold d-flex align-items-center">
+										<i class="ki-duotone ki-printer fs-3 me-1">
+											<span class="path1"></span>
+											<span class="path2"></span>
+										</i>
+										Imprimer la liste {{ titre.libelle }}
+									</a>
+								{% endif %}
+								{% if perms.mainapp.exp_souscripteurs %}
+									<a href="{% url 'mainapp:exporter_clients_titre_ets' titre.public_id ets.public_id %}"
+									   class="btn btn-light-primary btn-sm fw-bold d-flex align-items-center">
+										<i class="ki-duotone ki-file-down fs-3 me-1">
+											<span class="path1"></span>
+											<span class="path2"></span>
+										</i>
+										Exporter la liste {{ titre.libelle }}
+									</a>
+								{% endif %}
 							</div>
 						{% empty %}
 							<span class="text-muted fs-7">Aucun titre disponible</span>

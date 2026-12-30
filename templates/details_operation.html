@@ -21,7 +21,7 @@
         {% endif %}
     {% else %}ordre{% endif %}
 {% endblock %}
-
+{% block menu %}<a href="{% url 'mainapp:liste_operations' %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Opérations</a>{% endblock %}
 {% block breadcrumb_active %}
 Détail
 {% if operation.type_operation %}
@@ -543,7 +543,7 @@ label{
         </div>
 
     </div>
-        <!-- ================= HISTORIQUE ================= -->
+        <!-- ================= Détails ================= -->
 
     <div class="card-section p-7 mb-8">
 
@@ -554,7 +554,7 @@ label{
             </span>
 
             <span>
-                Historique
+                Détails
             </span>
 
         </div>
@@ -563,7 +563,7 @@ label{
 
             <div class="col-md-4">
 
-                <label>Créé par</label>
+                <label>Opérateur</label>
 
                 <div class="form-control form-control-solid">
 
@@ -584,7 +584,7 @@ label{
 
             <div class="col-md-4">
 
-                <label>Date de création</label>
+                <label>Date de l'opération</label>
 
                 <div class="form-control form-control-solid">
 

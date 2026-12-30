@@ -3,6 +3,7 @@
 
 {% block title %}Détails du souscripteur{% endblock %}
 {% block titre_page %}Détails du souscripteur{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:liste_clients' %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Souscripteurs</a>{% endblock %}
 {% block breadcrumb_active %}Détails{% endblock %}
 
 {% block extra_css %}
@@ -57,10 +58,12 @@
 		<i class="ki-duotone ki-arrow-left fs-4"><span class="path1"></span><span class="path2"></span></i>
 		Retour
 	</a>
+    {% if perms.mainapp.change_client%}
 	<a href="{% url 'mainapp:editer_souscripteur' obj.public_id  %}" class="btn btn-sm btn-primary">
 		<i class="ki-duotone ki-pencil fs-4"><span class="path1"></span><span class="path2"></span></i>
 		Modifier
 	</a>
+    {% endif %}
     {% comment %}
         <a href="{% url 'mainapp:achat_titres' %}?vendeur={{ obj.id }}&titre={{ portefeuille.titre.id }}" class="btn btn-sm" style="background-color: #001051;color: white;">
             <i class="ki-duotone ki-pencil fs-4" style="color: white;"><span class="path1"></span><span class="path2"></span></i>

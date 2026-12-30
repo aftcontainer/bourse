@@ -3,6 +3,7 @@
 
 {% block title %}Détail portefeuille{% endblock %}
 {% block titre_page %}Détail du portefeuille{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:details_souscripteur' obj.client.public_id %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Souscripteur {{obj.client.indentifiant}}</a>{% endblock %}
 {% block breadcrumb_active %}Détail portefeuille{% endblock %}
 
 {% block extra_css %}
@@ -174,48 +175,57 @@
 {% endblock %}
 
 {% block toolbar_actions %}
+{% comment %}
+{% if perms.mainapp.view_operation %}
+    <a href="{% url 'mainapp:mouvements_compte' obj.public_id %}"
+        class="btn btn-light">
+        <i class="ki-duotone ki-arrow-up-down fs-3 me-1">
+            <span class="path1"></span>
+            <span class="path2"></span>
+        </i>
+        Mouvements
+    </a>
+{% endif %}
+{% endcomment %}
 
-<a href="{% url 'mainapp:mouvements_compte' obj.public_id %}"
-    class="btn btn-light">
-    <i class="ki-duotone ki-arrow-up-down fs-3 me-1">
-        <span class="path1"></span>
-        <span class="path2"></span>
-    </i>
-    Mouvements
-</a>
+{% if perms.mainapp.imprimer_doc %}
+    <a href="/portefeuilles/{{ obj.pk }}/certificat-pdf/"
+       target="_blank"
+       class="btn btn-light-success">
+        <i class="bi bi-award"></i>
+        Certificat
+    </a>
 
-<a href="/portefeuilles/{{ obj.pk }}/certificat-pdf/"
-   target="_blank"
-   class="btn btn-light">
-    <i class="bi bi-award"></i>
-    Certificat
-</a>
+    <a href="{% url 'mainapp:attestation_titre' obj.public_id %}"
+       target="_blank"
+       class="btn btn-light-info">
+        <i class="bi bi-file-earmark-text"></i>
+        Attestation
+    </a>
 
-<a href="{% url 'mainapp:attestation_titre' obj.public_id %}"
-   target="_blank"
-   class="btn btn-light">
-    <i class="bi bi-file-earmark-text"></i>
-    Attestation
-</a>
+    <button type="button" class="btn btn-light-warning"
+        data-bs-toggle="modal" data-bs-target="#afg_modal_sortie"
+        data-titre="Historique des mouvements"
+        data-print="{% url 'mainapp:historique_mouvements_pdf' obj.client.id obj.titre.id %}"
+        data-export="{% url 'mainapp:exporter_historique_excel' obj.client.id obj.titre.id %}">
+        <i class="bi bi-clock-history"></i>
+        Historique
+    </button>
+{% endif %}
 
-<a href="{% url 'mainapp:historique_mouvements_pdf' obj.client.id obj.titre.id %}"
-   target="_blank"
-   class="btn btn-light">
-    <i class="bi bi-clock-history"></i>
-    Historique
-</a>
+{% if perms.mainapp.add_operation %}
+    <a href="{% url 'mainapp:achat_titres' %}?portefeuille={{ obj.pk }}"
+       class="btn btn-primary">
+        <i class="bi bi-cart-plus"></i>
+        Vente de titre
+    </a>
 
-<a href="{% url 'mainapp:achat_titres' %}?portefeuille={{ obj.pk }}"
-   class="btn btn-primary">
-    <i class="bi bi-cart-plus"></i>
-    Vente de titre
-</a>
-
-<a href="{% url 'mainapp:transfert_titres' %}?portefeuille={{obj.pk}}"
-   class="btn btn-light-primary">
-    <i class="bi bi-arrow-left-right"></i>
-    Transfert de titre
-</a>
+    <a href="{% url 'mainapp:transfert_titres' %}?portefeuille={{ obj.pk }}"
+       class="btn btn-light-primary">
+        <i class="bi bi-arrow-left-right"></i>
+        Transfert de titre
+    </a>
+{% endif %}
 
 {% comment %}
     <a href="#"
@@ -1078,6 +1088,31 @@
 
 </div>
 
+<div class="modal fade" id="afg_modal_sortie" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0">
+            <div class="modal-header afg-card-head border-0 py-6 px-8">
+                <div>
+                    <h2 class="modal-title text-white fw-bold fs-2 mb-1" id="sortie_titre"></h2>
+                    <span class="afg-sub fs-7">Imprimer ou exporter</span>
+                </div>
+                <button type="button" class="btn btn-icon btn-sm btn-active-color-danger ms-2" data-bs-dismiss="modal" aria-label="Fermer">
+                    <i class="ki-duotone ki-cross fs-1 text-danger"><span class="path1"></span><span class="path2"></span></i>
+                </button>
+            </div>
+
+            <div class="modal-body p-8 d-flex gap-4">
+                <a target="_blank" id="sortie_print" href="#" class="btn btn-light-primary flex-fill py-6">
+                    <i class="bi bi-printer fs-2 me-2"></i>Imprimer
+                </a>
+                <a id="sortie_export" href="#" class="btn btn-light-success flex-fill py-6">
+                    <i class="bi bi-file-earmark-excel fs-2 me-2"></i>Exporter
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}
@@ -1089,6 +1124,18 @@
 <script src="{% static 'mainapp/js/widgets.bundle.js' %}"></script>
 
 <script src="{% static 'mainapp/js/custom/widgets.js' %}"></script>
+
+<script>
+    document.addEventListener("show.bs.modal", function (event) {
+        const modal = event.target;
+        const bouton = event.relatedTarget;
+        if (modal.id !== "afg_modal_sortie" || !bouton) return;
+
+        modal.querySelector("#sortie_titre").textContent = bouton.dataset.titre;
+        modal.querySelector("#sortie_print").href = bouton.dataset.print;
+        modal.querySelector("#sortie_export").href = bouton.dataset.export;
+    });
+</script>
 
 <script>
 

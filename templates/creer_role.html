@@ -4,6 +4,7 @@
 
 {% block title %}Nouveau rôle{% endblock %}
 {% block titre_page %}Nouveau rôle{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:liste_roles' %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Roles</a>{% endblock %}
 {% block breadcrumb_active %}Nouveau rôle{% endblock %}
 
 
@@ -235,7 +236,7 @@
 		</div>
 
 		<!--begin::Footer-->
-		<div class="flex-center mt-8">
+		<div class="d-flex justify-content-end mt-8">
 			<button type="submit" class="btn btn-primary">
 				<span class="indicator-label">Enregistrer</span>
 			</button>

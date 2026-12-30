@@ -3,6 +3,7 @@
 
 {% block title %}Détails titre {{ obj.libelle }}{% endblock %}
 {% block titre_page %}Détails titre {{ obj.libelle }}{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:liste_titres' %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Titres</a>{% endblock %}
 {% block breadcrumb_active %}Détails titre {{ obj.libelle }}{% endblock %}
 
 {% block extra_css %}
@@ -205,32 +206,36 @@
         Souscripteurs000
 </button>
 {% endcomment %}
-<a href="{% url 'mainapp:liste_clients_titre' obj.public_id %}">
-    <button type="button" class="btn btn-light-primary">
-        <i class="bi bi-people me-2"></i>
-        Souscripteurs
+{% if perms.mainapp.view_titre %}
+    <a href="{% url 'mainapp:liste_clients_titre' obj.public_id %}">
+        <button type="button" class="btn btn-light-primary">
+            <i class="bi bi-people me-2"></i>
+            Souscripteurs
+        </button>
+    </a>
+{% endif %}
+
+{% if perms.mainapp.imprimer_doc %}
+    <button type="button" class="btn btn-light-success"
+            data-bs-toggle="modal"
+            data-bs-target="#afg_modal_sortie"
+            data-titre="Registre central"
+            data-url-print="{% url 'mainapp:registre_central_pdf' obj.public_id %}"
+            data-url-export="{% url 'mainapp:registre_central_excel' obj.public_id %}">{% comment %}{% url 'mainapp:registre_central_excel' obj.public_id %}{% endcomment %}
+            <i class="bi bi-printer me-2"></i>
+            Registre central
     </button>
-</a>
+{% endif %}
+{% if perms.mainapp.change_titre %}
+    <a href="{% url 'mainapp:editer_titre' obj.public_id %}"
+       class="btn btn-primary">
 
+        <i class="bi bi-pencil"></i>
 
-<button type="button" class="btn btn-light-success"
-        data-bs-toggle="modal"
-        data-bs-target="#afg_modal_sortie"
-        data-titre="Registre central"
-        data-url-print="{% url 'mainapp:registre_central_pdf' obj.public_id %}"
-        data-url-export="#">{% comment %}{% url 'mainapp:registre_central_excel' obj.public_id %}{% endcomment %}
-        <i class="bi bi-printer me-2"></i>
-        Registre central
-</button>
+        Modifier
 
-<a href="{% url 'mainapp:editer_titre' obj.public_id %}"
-   class="btn btn-primary">
-
-    <i class="bi bi-pencil"></i>
-
-    Modifier
-
-</a>
+    </a>
+{% endif %}
 
 {% endblock %}
 
@@ -889,7 +894,7 @@
 
                 </span>
 
-                Historique
+                Détails
 
             </h3>
 
@@ -1047,7 +1052,7 @@
             </div>
 
             <div class="modal-body p-8 d-flex gap-4">
-                <a id="sortie_print" href="#" class="btn btn-light-primary flex-fill py-6">
+                <a target="_blank" id="sortie_print" href="#" class="btn btn-light-primary flex-fill py-6">
                     <i class="bi bi-printer fs-2 me-2"></i>Imprimer
                 </a>
                 <a id="sortie_export" href="#" class="btn btn-light-success flex-fill py-6">

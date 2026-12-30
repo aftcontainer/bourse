@@ -8,7 +8,7 @@ from mainapp.models import Client, CategorieClient, Qualite, Pays, Devise, Etabl
 connection1 = oracledb.connect(
     user="BOURUSER",
     password="Afri2012",
-    host="10.10.17.41",
+    host="192.168.102.",
     port=1521,
     service_name="BOURSE"
 )
@@ -180,7 +180,7 @@ def charger_clients():
         try:
             if row[21]:
                 qualite = Qualite.objects.get(old_id=row[21])
-        except Qualite.DoesNotExis+-t:
+        except Qualite.DoesNotExis:
             print("Echec de recupération du la qualité")
             continue
 

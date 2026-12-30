@@ -3,7 +3,8 @@
 
 {% block title %}Modifier souscripteur{% endblock %}
 {% block titre_page %}Modifier souscripteur{% endblock %}
-{% block breadcrumb_active %}Modifier souscripteur{% endblock %}
+{% block menu %}<a href="{% url 'mainapp:details_souscripteur' obj.public_id %}" class="text-muted text-hover-primary" style="color: #056EE9 !important;text-decoration: none">Souscripteur {{obj.indentifiant}} </a>{% endblock %}
+{% block breadcrumb_active %}Editer{% endblock %}
 
 
 {% block extra_css %}

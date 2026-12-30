@@ -32,8 +32,9 @@ ALLOWED_HOSTS = [
 
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:85",
-    "http://192.168.2.17",
-    "http://10.156.235.163:85"
+    "http://192.168.1.209:85",
+    "http://10.156.235.163:85",
+    "http://10.255.71.163:85",
 ]
 
 
@@ -160,7 +161,7 @@ LANGUAGES = [
 
 LANGUAGE_CODE = 'fr'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Africa/Libreville'
 
 USE_I18N = True
 

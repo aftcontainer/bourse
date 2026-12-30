@@ -1,7 +1,6 @@
-import oracledb
 import os
-import json
 import io
+import json
 from io import BytesIO
 
 from django.contrib.auth.forms import PasswordChangeForm
@@ -14,10 +13,13 @@ from django.contrib.auth.models import Permission
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Max, Q, Count
-from django.http import JsonResponse, HttpResponse, FileResponse
+from django.http import JsonResponse, HttpResponse, FileResponse, HttpResponseBadRequest
+from .documents import pdf_mouvements
+from mainapp.documents import pdf_attestation
 import secrets
 
 from django.conf import settings
+from django.utils.dateparse import parse_date
 
 from django.utils.http import urlsafe_base64_decode
 from datetime import date
@@ -27,7 +29,11 @@ from django.views.decorators.http import require_POST
 from mainapp.forms import SignInForm, DeviseForm, QualiteForm, CategorieClientForm, TypeOperationForm, TypeTitreForm, \
     TitreForm, EtablissementForm, UserForm, ClientForm, RoleForm, VenteEtTransfertForm, PortefeuilleForm, \
     CustomPasswordChangeForm
-from .exports import exp_clients_titre, exp_clients_etablissements
+from .documents.excel_registre import construire_excel_registre_central
+from mainapp.documents.excel_mouvements import construire_excel_mouvements
+from mainapp.documents.excel_client_ets import exp_clients_etablissements
+
+from .exports import exp_clients_titre
 from .models import Devise, Qualite, CategorieClient, TypeOperation, TypeTitre, Titre, Etablissement, Client, User, \
     Portefeuille, Role, JournalAudit, UserRole, Operation, IndexTitre
 
@@ -35,11 +41,15 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import render, redirect, reverse, get_object_or_404
 from django.contrib import messages
 
-from .services import GestionIndexTitre, nombre_en_lettres, formater_nombre, construire_pdf_registre_central, \
-    generer_historique_mouvements_pdf, generer_certificat_actions_pdf, build_contexts_from_operation, generate_avis_pdf, \
+from .services import GestionIndexTitre, nombre_en_lettres, formater_nombre, \
+generer_certificat_actions_pdf, build_contexts_from_operation, \
     generer_pdf_actionnaires
+from mainapp.documents.pdf_historique import generer_historique_mouvements_pdf
+from mainapp.documents.pdf_registre import construire_pdf_registre_central
+from mainapp.documents.pdf_avis import generate_avis_pdf
+from mainapp.documents.excel_historique import generer_historique_mouvements_excel
 from .utils import is_ajax, get_error_message_from_form, save_with_audit, derniere_annee_op, logo_en_base64, \
-    slugify_filename
+    slugify_filename,lire_criteres
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
@@ -395,8 +405,8 @@ def editer_titre(request,public_id):
             save_with_audit(form,request.user)
             return redirect(reverse('mainapp:liste_titres'))
         messages.add_message(request, messages.WARNING, "Verifiez les informations et réessayez.")
-        return render(request, "editer_titre.html", {"form": form,"obj": obj})
-    return render(request, "editer_titre.html", {"form": form, "obj": obj})
+        return render(request, "editer_titre.html", {"obj": obj,"form": form,"obj": obj})
+    return render(request, "editer_titre.html", {"obj": obj,"form": form, "obj": obj})
 
 @permission_required('mainapp.view_titre',login_url="/connexion")
 @login_required(login_url="/connexion")
@@ -436,8 +446,8 @@ def editer_ets(request,public_id):
             return redirect(reverse('mainapp:details_ets',kwargs={'public_id': obj.public_id}))
         else:
             messages.add_message(request, messages.WARNING, "Verifiez les informations et réessayez.")
-            return render(request, "editer_ets.html", {"form": form})
-    return render(request, "editer_ets.html", {"form": form})
+            return render(request, "editer_ets.html", {"obj":obj,"form": form})
+    return render(request, "editer_ets.html", {"obj":obj,"form": form})
 
 @permission_required('mainapp.view_etablissement',login_url="/connexion")
 @login_required(login_url="/connexion")
@@ -445,6 +455,7 @@ def details_ets(request,public_id):
     obj = Etablissement.objects.get(public_id=public_id)
     return render(request,"details_ets.html",{"obj": obj})
 
+@permission_required(['mainapp.view_role', 'mainapp.view_user','mainapp.view_journalaudit'],login_url="/connexion")
 @login_required(login_url="/connexion")
 def gestion_utilisateurs(request):
     return render(request,"gestion_users.html")
@@ -584,14 +595,9 @@ def clients_data(request):
         else:
             date_operation = ""
 
-        data.append([
-            start + len(data) + 1,
-            categorie_client,
-            client.nom_client +"  "+client.prenom_client,
-            etablissement,
-            ville,
-            date_operation,
-            f"""
+        actions = ""
+        if request.user.has_perm('mainapp.view_client'):
+            actions += f"""
                 <a href="donnees/souscripteurs/{client.public_id}"
                    class="btn btn-icon btn-light btn-active-light-primary btn-sm"
                    data-bs-toggle="tooltip"
@@ -604,16 +610,28 @@ def clients_data(request):
                     </i>
 
                 </a>
-                
-                <a href="donnees/souscripteurs/{client.public_id}/editer" 
-                    class="btn btn-icon editBtn btn-light btn-active-light-primary btn-sm me-1"
-                   data-bs-toggle="tooltip" title="Modifier">
-                    <i class="ki-duotone ki-pencil fs-4">
-                        <span class="path1"></span>
-                        <span class="path2"></span>
-                    </i>
-                </a>
+            """
+
+            if request.user.has_perm('mainapp.change_client'):
+                actions += f"""
+                    <a href="donnees/souscripteurs/{client.public_id}/editer" 
+                        class="btn btn-icon editBtn btn-light btn-active-light-primary btn-sm me-1"
+                       data-bs-toggle="tooltip" title="Modifier">
+                        <i class="ki-duotone ki-pencil fs-4">
+                            <span class="path1"></span>
+                            <span class="path2"></span>
+                        </i>
+                    </a>
                 """
+
+        data.append([
+            start + len(data) + 1,
+            categorie_client,
+            client.nom_client +"  "+client.prenom_client,
+            etablissement,
+            ville,
+            date_operation,
+            actions
         ])
 
     return JsonResponse({
@@ -623,12 +641,16 @@ def clients_data(request):
         "data": data
     })
 
+
+@permission_required('mainapp.view_client',login_url="/connexion")
 @login_required(login_url="/connexion")
 def liste_clients_ets(request,public_id):
     ets = get_object_or_404(Etablissement,public_id=public_id)
     titres = Titre.objects.all()
     return render(request,"liste_souscripteurs_ets.html",{'ets': ets,'titres': titres})
 
+
+@permission_required('mainapp.view_client',login_url="/connexion")
 @login_required(login_url="/connexion")
 def clients_ets_data(request):
     draw = int(request.GET.get("draw", 1))
@@ -719,11 +741,15 @@ def clients_ets_data(request):
         "data": data
     })
 
+
+@permission_required('mainapp.view_client',login_url="/connexion")
 @login_required(login_url="/connexion")
 def liste_clients_titre(request,public_id):
     titre = get_object_or_404(Titre,public_id=public_id)
     return render(request,"liste_souscripteurs_titre.html",{'titre': titre})
 
+
+@permission_required('mainapp.view_client',login_url="/connexion")
 @login_required(login_url="/connexion")
 def clients_titre_data(request):
     draw = int(request.GET.get("draw", 1))
@@ -806,7 +832,7 @@ def clients_titre_data(request):
         "data": data
     })
 
-@permission_required('mainapp.view_client',login_url="/connexion")
+@permission_required('mainapp.add_client',login_url="/connexion")
 @login_required(login_url="/connexion")
 def creer_souscripteur(request):
     form = ClientForm()
@@ -822,7 +848,7 @@ def creer_souscripteur(request):
     else:
         return render(request, "creer_souscripteur.html", {"form": form})
 
-@permission_required('mainapp.view_client',login_url="/connexion")
+@permission_required('mainapp.change_client',login_url="/connexion")
 @login_required(login_url="/connexion")
 def editer_souscripteur(request,public_id):
     obj = Client.objects.get(public_id=public_id)
@@ -834,8 +860,8 @@ def editer_souscripteur(request,public_id):
             return redirect(reverse('mainapp:details_souscripteur',kwargs={'public_id':obj.public_id}))
         msg = get_error_message_from_form(form)
         messages.add_message(request, messages.WARNING, msg)
-        return render(request, "editer_souscripteur.html", {"form": form})
-    return render(request, "editer_souscripteur.html", {"form": form})
+        return render(request, "editer_souscripteur.html", {"obj":obj,"form": form})
+    return render(request, "editer_souscripteur.html", {"obj":obj,"form": form})
 
 @permission_required('mainapp.view_client',login_url="/connexion")
 @login_required(login_url="/connexion")
@@ -916,15 +942,20 @@ def comptes_data(request):
         else:
             date_creation = "Non renseignée"
 
-        data.append([
-            start + len(data) + 1,
-            nom_client+" "+prenom_client,
-            type_titre,
-            etablissement,
-            compte.nb_titre,
-            compte.titre.libelle,
-            date_creation,
-            f"""
+        actions = ""
+        if request.user.has_perm('mainapp.change_portefeuille'):
+            actions += f"""
+                <a href="donnees/comptes/{compte.public_id}/editer" 
+                    class="btn btn-icon editBtn btn-light btn-active-light-primary btn-sm me-1"
+                   data-bs-toggle="tooltip" title="Modifier">
+                    <i class="ki-duotone ki-pencil fs-4">
+                        <span class="path1"></span>
+                        <span class="path2"></span>
+                    </i>
+                </a>
+            """
+        if request.user.has_perm('mainapp.view_portefeuille'):
+            actions += f"""
                 <a href="donnees/compte/{compte.public_id}"
                    class="btn btn-icon btn-light btn-active-light-primary btn-sm"
                    data-bs-toggle="tooltip"
@@ -937,16 +968,17 @@ def comptes_data(request):
                     </i>
 
                 </a>
+            """
 
-                <a href="donnees/comptes/{compte.public_id}/editer" 
-                    class="btn btn-icon editBtn btn-light btn-active-light-primary btn-sm me-1"
-                   data-bs-toggle="tooltip" title="Modifier">
-                    <i class="ki-duotone ki-pencil fs-4">
-                        <span class="path1"></span>
-                        <span class="path2"></span>
-                    </i>
-                </a>
-                """
+        data.append([
+            start + len(data) + 1,
+            nom_client+" "+prenom_client,
+            type_titre,
+            etablissement,
+            compte.nb_titre,
+            compte.titre.libelle,
+            date_creation,
+            actions
         ])
 
     return JsonResponse({
@@ -1050,7 +1082,7 @@ def creer_role(request):
     return render(request, 'creer_role.html', context)
 
 
-@permission_required('mainapp.view_role',login_url="/connexion")
+@permission_required('mainapp.change_role',login_url="/connexion")
 @login_required(login_url="/connexion")
 def editer_role(request, public_id):
     role = get_object_or_404(Role, public_id=public_id)
@@ -1077,6 +1109,8 @@ def editer_role(request, public_id):
     return render(request, 'creer_role.html', context)
 
 
+@permission_required('mainapp.view_journalaudit',login_url="/connexion")
+@login_required(login_url="/connexion")
 def journal_audit(request):
     logs_qs = JournalAudit.objects.select_related('user', 'content_type').order_by('-created')
 
@@ -1128,7 +1162,6 @@ def journal_audit(request):
     return render(request, 'journal_audit.html', context)
 
 @permission_required('mainapp.change_role',login_url="/connexion")
-@login_required(login_url="/connexion")
 @login_required(login_url="/connexion")
 def attribuer_role(request):
     utilisateurs_qs = User.objects.all().order_by('last_name', 'first_name')
@@ -1479,6 +1512,8 @@ def effectuer_ordre(request):
             messages.error(request,"Veuillez corriger les erreurs du formulaire.")
     return render(request,"saisie_ordre_bourse.html",{"form": form})
 
+
+@permission_required('mainapp.view_titre',login_url="/connexion")
 @login_required(login_url="/connexion")
 def titres_par_type(request):
     type_id = request.GET.get("type_titre")
@@ -1490,6 +1525,9 @@ def titres_par_type(request):
     results = [{"id": t.pk, "text": str(t)} for t in titres]
     return JsonResponse({"results": results})
 
+
+@permission_required('mainapp.view_client',login_url="/connexion")
+@login_required(login_url="/connexion")
 def clients_par_titre(request):
     titre_id = request.GET.get("titre")
     etab_id  = request.GET.get("etablissement")
@@ -1820,45 +1858,34 @@ def details_operation(request,public_id):
     return render(request,"details_operation.html",{"operation": operation})
 
 
-#@permission_required('mainapp.imprimer_doc',login_url="/connexion")
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def imprimer_attestation_titre(request, public_id):
     compte = get_object_or_404(Portefeuille, public_id=public_id)
     client = compte.client
 
     if not client.indentifiant:
-        identifiant = Client.objects.aggregate(max_id=Max("indentifiant"))["max_id"] + 1
-        client.indentifiant = identifiant
-        client.save()
+        maximum = Client.objects.aggregate(max_id=Max("indentifiant"))["max_id"] or 0
+        client.indentifiant = maximum + 1
+        client.save(update_fields=["indentifiant"])
 
-    donnees_actions = client.donnees_actions()
-    total_actions = donnees_actions.get("tot_actions") or 0
+    total_actions = client.donnees_actions().get("tot_actions") or 0
+    num_client = str(client.indentifiant).zfill(8)
 
     context = {
         "client": client,
         "date": date.today().strftime("%d/%m/%Y"),
         "total_actions": total_actions,
         "total_actions_lettres": nombre_en_lettres(total_actions),
-        "logo_url": logo_en_base64(),
-        "num_client": str(client.indentifiant).zfill(8)
+        "num_client": num_client,
     }
 
-    # Remplacez par le chemin réel de votre template
-    return render(request, "attestation_titre.html", context)
-
-    html_string = render_to_string("attestation_titre.html",context)
-
-    pdf = HTML(string=html_string,base_url=request.build_absolute_uri("/")).write_pdf()
-
-    filename = f"attestation_titre_{compte.client.nom_client}_{compte.client.prenom_client}"
-
-    response = HttpResponse(pdf,content_type="application/pdf")
-
-    response["Content-Disposition"] = (
-        f"inline; filename*=UTF-8''{quote(filename)}"
-    )
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="attestation_titre_{num_client}.pdf"'
+    pdf_attestation.generer_pdf_attestation(response, context)
     return response
 
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def avis_transaction(request,public_id):
     transac = get_object_or_404(Operation,public_id=public_id)
@@ -1989,6 +2016,7 @@ def avis_transaction(request,public_id):
 
     return response
 
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def liste_actionnaires_pdf2(request):
     public_id = request.GET.get('public_id')
@@ -2106,6 +2134,9 @@ def liste_actionnaires_pdf2(request):
     response["Content-Disposition"] = 'inline; filename="liste_actionnaires.pdf"'
     return response
 
+
+@permission_required('mainapp.imp_souscripteurs',login_url="/connexion")
+@login_required(login_url="/connexion")
 def clients_titre_pdf(request):
     titre_id = request.GET.get('titre_id')
     ets_id = request.GET.get('banque_id')
@@ -2128,6 +2159,7 @@ def clients_titre_pdf(request):
     response["Content-Disposition"] = 'inline; filename="liste_actionnaires.pdf"'
     return response
 
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def liste_actionnaires_pdf(request,public_id):
     etablissement = Etablissement.objects.get(public_id=public_id)
@@ -2244,6 +2276,7 @@ def liste_actionnaires_pdf(request,public_id):
     response["Content-Disposition"] = 'inline; filename=f"liste_actionnaires_{etablissement.libelle}.pdf"'
     return response
 
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def registre_central_pdf(request, public_id):
     buffer = construire_pdf_registre_central(public_id)
@@ -2251,6 +2284,7 @@ def registre_central_pdf(request, public_id):
     response["Content-Disposition"] = 'inline; filename="registre_central_par_organisme.pdf"'
     return response
 
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def historique_mouvements_pdf(request, client_id, titre_id):
     client = get_object_or_404(Client, pk=client_id)
@@ -2263,6 +2297,8 @@ def historique_mouvements_pdf(request, client_id, titre_id):
     response["Content-Disposition"] = f'inline; filename="{nom_fichier}"'
     return response
 
+
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def certificat_actions_pdf(request, portefeuille_id):
     portefeuille = get_object_or_404(Portefeuille, pk=portefeuille_id)
@@ -2274,6 +2310,7 @@ def certificat_actions_pdf(request, portefeuille_id):
     response["Content-Disposition"] = f'inline; filename="{nom_fichier}"'
     return response
 
+@permission_required('mainapp.imprimer_doc',login_url="/connexion")
 @login_required(login_url="/connexion")
 def avis_transaction_achat_vente_pdf(request, public_id):
     operation = get_object_or_404(Operation, public_id=public_id)
@@ -2293,6 +2330,8 @@ def avis_transaction_achat_vente_pdf(request, public_id):
         content_type="application/pdf",
     )
 
+@permission_required('mainapp.add_portefeuille',login_url="/connexion")
+@login_required(login_url="/connexion")
 def ajouter_portefeuille(request, public_id):
 
     client = get_object_or_404(Client, public_id=public_id)
@@ -2350,7 +2389,7 @@ def valider_operation(request, public_id):
 
     return redirect('mainapp:detail_operation', public_id=operation.public_id)
 
-@login_required
+@login_required(login_url="/connexion")
 def profil(request):
     user = request.user
 
@@ -2395,7 +2434,7 @@ def profil(request):
     return render(request, 'profil.html', context)
 
 
-@login_required
+@login_required(login_url="/connexion")
 def changer_mot_de_passe(request):
     user = request.user
     if request.method == 'POST':
@@ -2415,6 +2454,8 @@ def changer_mot_de_passe(request):
     }
     return render(request, 'profil.html', context)
 
+@permission_required('mainapp.exp_souscripteurs',login_url="/connexion")
+@login_required(login_url="/connexion")
 def exporter_clients_titre(request,public_id):
     titre = get_object_or_404(Titre, public_id=public_id)
 
@@ -2425,6 +2466,9 @@ def exporter_clients_titre(request,public_id):
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
 
+
+@permission_required('mainapp.exp_souscripteurs',login_url="/connexion")
+@login_required(login_url="/connexion")
 def exporter_clients_titre_ets(request,titre_id,ets_id):
     titre = get_object_or_404(Titre, public_id=titre_id)
     ets = get_object_or_404(Etablissement, public_id=ets_id)
@@ -2436,6 +2480,8 @@ def exporter_clients_titre_ets(request,titre_id,ets_id):
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
 
+@permission_required('mainapp.view_operation',login_url="/connexion")
+@login_required(login_url="/connexion")
 def mouvements_compte(request,public_id):
     compte = Portefeuille.objects.get(public_id=public_id)
     operations = Operation.objects.filter(
@@ -2445,7 +2491,92 @@ def mouvements_compte(request,public_id):
     return render(request,"mouvements_compte.html",{"compte": compte,"operations": operations})
 
 
+@login_required
+@permission_required("mainapp.view_operation", raise_exception=True)
+def etat_options(request):
+    if request.GET.get("filtre") not in pdf_mouvements.FILTRES:
+        return HttpResponseBadRequest("Filtre inconnu.")
+    modele = pdf_mouvements.FILTRES[request.GET["filtre"]][0]
+    options = [{"id": o.pk, "nom": str(o)} for o in modele.objects.all()]
+    options.sort(key=lambda o: o["nom"].lower())
+    return JsonResponse({"options": options})
 
+
+@login_required
+@permission_required("mainapp.view_operation", raise_exception=True)
+def etat_mouvements(request):
+    try:
+        debut = parse_date(request.GET.get("date_debut", ""))
+        fin = parse_date(request.GET.get("date_fin", ""))
+    except ValueError:
+        debut = fin = None
+    if not debut or not fin or debut > fin:
+        return HttpResponseBadRequest("Veuillez choisir une période valide.")
+
+    filtre = request.GET.get("filtre")
+    choix = request.GET.get("choix", "")
+    if filtre not in pdf_mouvements.FILTRES or not choix.isdecimal():
+        return HttpResponseBadRequest("Veuillez choisir une banque ou un titre.")
+    modele, champ, intitule = pdf_mouvements.FILTRES[filtre]
+    objet = get_object_or_404(modele, pk=choix)
+
+    operations = Operation.objects.filter(
+        date_ordre__range=(debut, fin),
+        **{champ: objet},
+    ).order_by("date_ordre", "pk")
+
+    pdf_bytes = pdf_mouvements.construire_etat_mouvements(
+        operations, debut, fin, f"{intitule} :  {objet}"
+    )
+
+    reponse = HttpResponse(pdf_bytes, content_type="application/pdf")
+    reponse["Content-Disposition"] = (
+        f'inline; filename="Historique_des_mouvements_{debut}_{fin}.pdf"'
+    )
+    return reponse
+
+@login_required
+@permission_required("mainapp.view_operation", raise_exception=True)
+def export_mouvements(request):
+    try:
+        criteres = lire_criteres(request)
+    except ValueError as erreur:
+        return HttpResponseBadRequest(str(erreur))
+    operations, debut, fin, sous_titre = criteres
+
+    reponse = HttpResponse(
+        construire_excel_mouvements(operations, debut, fin, sous_titre),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    reponse["Content-Disposition"] = (
+        f'attachment; filename="Historique_des_mouvements_{debut}_{fin}.xlsx"'
+    )
+    return reponse
+
+def exporter_registre_central_excel(request, public_id):
+    fichier = construire_excel_registre_central(public_id)
+    response = HttpResponse(
+        fichier.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = 'attachment; filename="registre_central.xlsx"'
+    return response
+
+
+@login_required
+def exporter_historique_excel(request, client_id, titre_id):
+    client = get_object_or_404(Client, pk=client_id)
+    titre = get_object_or_404(Titre, pk=titre_id)
+
+    contenu = generer_historique_mouvements_excel(client,titre)
+
+    response = HttpResponse(
+        contenu,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    nom_fichier = f"historique_mouvements_{client.indentifiant or 'client'}.xlsx"
+    response["Content-Disposition"] = f'attachment; filename="{nom_fichier}"'
+    return response
 
 
     

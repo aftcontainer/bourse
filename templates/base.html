@@ -1788,20 +1788,22 @@
 										</div>
 										-->
 										<!--begin:Menu item-->
-										<div class="menu-item">
-											<a class="menu-link {% if '/parametres' in request.path %}active{% endif %}" href="{% url 'mainapp:parametres' %}">
-												<span class="menu-icon">
-													<i class="ki-duotone ki-setting-2 fs-2">
-														<span class="path1"></span>
-														<span class="path2"></span>
-													</i>
-												</span>
-												<span class="menu-title">Paramètres</span>
-											</a>
-										</div>
+											<div class="menu-item">
+												<a class="menu-link {% if '/parametres' in request.path %}active{% endif %}"
+												   href="{% url 'mainapp:parametres' %}">
+													<span class="menu-icon">
+														<i class="ki-duotone ki-setting-2 fs-2">
+															<span class="path1"></span>
+															<span class="path2"></span>
+														</i>
+													</span>
+													<span class="menu-title">Paramètres</span>
+												</a>
+											</div>
 										<!--end:Menu item-->
 										<!--begin:Menu item-->
-										<div class="menu-item">
+										{% if perms.mainapp.view_journalaudit and perms.mainapp.view_role and perms.mainapp.view_user %}
+											<div class="menu-item">
 											<a class="menu-link {% if '/utilisateurs' in request.path %}active{% endif %}" href="{% url 'mainapp:gestion_utilisateurs' %}">
 												<span class="menu-icon">
 													<i class="ki-duotone ki-shield-tick fs-2">
@@ -1812,6 +1814,7 @@
 												<span class="menu-title">Gestion des utilisateurs</span>
 											</a>
 										</div>
+										{% endif %}
 										<!--end:Menu item-->
 									</div>
 									<!--end::Menu-->

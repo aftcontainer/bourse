@@ -257,6 +257,10 @@ class Client(AbstractModel):
 
     class Meta:
         db_table = 'CLIENT'
+        permissions = [
+            ("exp_souscripteurs", "Peut exporter les souscripteur"),
+            ("imp_souscripteurs", "Peut exporter les souscripteur")
+        ]
 
 
 class Titre(AbstractModel):
@@ -343,6 +347,7 @@ class Operation(AbstractModel):
     nom_creat = models.CharField(max_length=30,null=True,blank=True)
     nom_modif = models.CharField(max_length=30,null=True,blank=True)
     est_valide = models.BooleanField(default=True)
+    #nanti = models.BooleanField(default=False)
     type_operation = models.ForeignKey(TypeOperation,null=True,blank=True,on_delete=models.SET_NULL)
 
     class Meta:
@@ -351,7 +356,8 @@ class Operation(AbstractModel):
         managed = False
         permissions = [
             ("imprimer_doc", "Peut imprimer un document"),
-            ("valider_operation","Peut valider une opération")
+            ("valider_operation","Peut valider une opération"),
+            ("exporter_doc","Peut exporter un document")
         ]
 
     def save(self, *args, **kwargs):
